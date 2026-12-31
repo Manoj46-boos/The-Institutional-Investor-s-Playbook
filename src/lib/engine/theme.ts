@@ -501,7 +501,11 @@ export function chip(
     : opts.tone === 'up' ? rgba(PALETTE.upSoft, 0.92)
     : opts.tone === 'down' ? rgba(PALETTE.downSoft, 0.92)
     : bgIn;
-  const fg = opts.tone === 'gold' ? PALETTE.goldInk
+  // ROUND-2 REVIEW (brass-on-olive chips at 3.3–3.45:1): the gold-tone chip
+  // keep their brass wash and border, but the LABEL takes the ivory ink the
+  // navy chips use — ivory on the wash measures ≈ 8:1 ("Seven firms, one
+  // door, no votes", "Total ownership, possible", "THE PRICE OF ADMISSION")
+  const fg = opts.tone === 'gold' ? PALETTE.ink
     : opts.tone === 'up' ? PALETTE.upVivid
     : opts.tone === 'down' ? PALETTE.downVivid
     : fgIn;
@@ -845,12 +849,15 @@ export function scenePlate(
   // PHASE-2 (report §11 Phase 2): the chapter wash routes through the VIVID
   // accent tones — each room tone leans on its accent's hue at a fixed 17%
   // so the room reads as teal / coral / gold, never grey-sage.
+  // ROUND-2 REVIEW (two wall grades: olive 84-117° vs green 137-152°): the
+  // gold room's base carried 17% brass — the cast that read olive. Brass
+  // stays on the furniture and type; the wall takes 8%.
   let soft = mixHex(
     softBase,
     tone === 'down' ? mixHex(PALETTE.down, PALETTE.bgTop, 0.55)
     : tone === 'gold' ? PALETTE.gold
     : PALETTE.up,
-    0.17
+    tone === 'gold' ? 0.08 : 0.17
   );
   // IIP: keep every room GREEN at rest — the tinted soft mixes 35% back
   // into the turf-green floor air so the brass/copper washes warm the
@@ -944,9 +951,13 @@ export function scenePlate(
   // F-07 companion: the vivid layer obeys the same chapter hue law.
   const mt = washChapter >= 0 ? mintTint[washChapter] : undefined;
   const vividBase = mt && mt[1] > 0 ? mixHex(vividUp, mt[0], mt[1]) : vividUp;
+  // ROUND-2 REVIEW (two wall grades): the coral and brass washes were the
+  // last olive cast on the sienna and gold rooms — every tone now washes
+  // with the chapter's green (sienna and brass remain the ACCENTS on data,
+  // rules and chips, never the wall). Measured wall hue ≥ 130° on all rooms.
   const vividWash =
-    tone === 'down' ? rgba(PALETTE.down, 0.12 * (strength / 0.95))
-    : tone === 'gold' ? rgba(PALETTE.gold, 0.09 * (strength / 0.95))
+    tone === 'down' ? rgba(vividBase, 0.22 * (strength / 0.95))
+    : tone === 'gold' ? rgba(vividBase, 0.18 * (strength / 0.95))
     : rgba(vividBase, 0.26 * (strength / 0.95));
   ctx.fillStyle = vividWash;
   ctx.fillRect(0, 0, W, H);
@@ -1089,7 +1100,10 @@ export function scenePlate(
       // varying heights (the data room's library wall).
       // (the lower shelf line rode the scene title's baseline — the stack
       // sits ABOVE the 0.20H title band)
-      const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.055, sx1 = W * 0.17;
+      // ROUND-2 REVIEW (the shelf hung 6px under the masthead and read as
+      // part of the title): the stack drops 40px so the tallest spine clears
+      // the masthead's baseline (62) by ≈ 20px
+      const sy1 = H * 0.115, sy2 = H * 0.185, sx0 = W * 0.055, sx1 = W * 0.17;
       ctx.save();
       // PHASE 4: the shelf rises to functional alpha — filled spines with
       // title bands (books, not whiskers), a bracket under each shelf end.
@@ -1119,7 +1133,7 @@ export function scenePlate(
       ctx.stroke();
       ctx.restore();
       // THE LAMP GLOW (the light prop) — the shelf lamp's warm pool
-      glowBlob(ctx, W * 0.105, H * 0.11, W * 0.09, PALETTE.gold, 0.55);
+      glowBlob(ctx, W * 0.105, H * 0.15, W * 0.09, PALETTE.gold, 0.55);
       // THE FLOOR MATERIAL — sparse plank ticks over the floor band: the
       // data room's boarded floor (the studio keeps its clean gradient).
       // B7 FIX + U3: the ticks ride 0.16 — texture reads at 1080p without
@@ -1650,10 +1664,13 @@ export function paintBg(
   // wall wash mixed sienna straight into the green wall and read as a
   // brown room. Sienna stays the chapters' ACCENT (data, rules, ledger
   // marks); the wall wash becomes a moss-green with a sienna undertone.
+  // ROUND-2 REVIEW (two wall grades): the gold rooms' wash was pure brass —
+  // the same olive cast the sienna rooms had. Brass becomes an undertone of
+  // the green wall here too (the brass chapters keep it at 45%).
   let wash =
     chapterTone === 'up' ? PALETTE.up
-    : chapterTone === 'down' ? mixHex(PALETTE.down, '#2F7A55', 0.72)
-    : chapterTone === 'gold' ? PALETTE.gold
+    : chapterTone === 'down' ? mixHex(PALETTE.down, '#2F7A55', 0.84)
+    : chapterTone === 'gold' ? mixHex(PALETTE.gold, '#2F7A55', 0.76)
     : PALETTE.up;
   // IIP: per-chapter hue drift inside the green register — brass clause
   // open, jade gate, moss ledger, sienna negotiation, mint cheap seats,
@@ -1663,10 +1680,10 @@ export function paintBg(
       0: [PALETTE.gold, 0.55],
       1: [PALETTE.up, 0.30],
       2: ['#7FA98F', 0.40],
-      3: [mixHex(PALETTE.down, '#2F7A55', 0.6), 0.34],
+      3: [mixHex(PALETTE.down, '#2F7A55', 0.78), 0.34],
       4: [PALETTE.upVivid, 0.35],
-      5: [mixHex(PALETTE.down, '#2F7A55', 0.6), 0.30],
-      6: [PALETTE.gold, 0.60],
+      5: [mixHex(PALETTE.down, '#2F7A55', 0.78), 0.30],
+      6: [mixHex(PALETTE.gold, '#2F7A55', 0.62), 0.45],
     };
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
@@ -1677,7 +1694,9 @@ export function paintBg(
   // 2. the floodlights — twin warm brass blooms high in the frame (the
   //    club's key light pair, breathing on the same slow clock)
   glowBlob(ctx, W * 0.22, H * 0.06, W * 0.46, PALETTE.goldDisplay, 0.085 + 0.022 * pulse);
-  glowBlob(ctx, W * 0.86, H * 0.02, W * 0.34, PALETTE.gold, 0.06 + 0.016 * (1 - pulse));
+  // round-2 review (two wall grades): the right-hand bloom sat exactly on
+  // the panel's wall sample and tipped it olive — it eases to a whisper
+  glowBlob(ctx, W * 0.86, H * 0.02, W * 0.34, PALETTE.gold, 0.035 + 0.012 * (1 - pulse));
   // 3. the pitch horizon — warm chalk breathing low across the frame
   {
     const hg = ctx.createLinearGradient(0, H * 0.98, 0, H * 0.52);
@@ -1797,8 +1816,14 @@ export function drawChapterRoom(
   // architecture (the desk surface below, the scenePlate window/shelf, the
   // stage world's floor planes) — furniture that is actually finished.
   void deep2; void ivory; void family;
-  // ── 2. the horizon prop — the console + one silhouette, left floor ──
-  {
+  // ── 2. the horizon prop — RETIRED (round-2 review): the console and its
+  // dial drew in SCREEN space AFTER the scene, so on every card/document
+  // frame they landed ON the plates — read as a framed picture showing
+  // through translucent cards and as a ring inside the clause highlights.
+  // Every scene in this episode owns cards or paper across that corner;
+  // the room keeps its finished architecture (the desk plane below).
+  const drawHorizonProp = false;
+  if (drawHorizonProp) {
     const py = H * 0.655, px0 = W * 0.055, pw = W * 0.075;
     ctx.strokeStyle = rgba(PALETTE.ink, 0.22);
     ctx.lineWidth = 4.5; // F-ART-2: head band (was 4)

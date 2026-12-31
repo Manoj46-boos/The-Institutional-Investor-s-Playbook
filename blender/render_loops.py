@@ -85,7 +85,9 @@ def pose(a, name, t):
     cam_pt = (CAM_LOC[0], CAM_LOC[1], CAM_LOC[2])
     words = [0.05 + i * 0.24 for i in range(12)]
     if name == 'walk':
-        a.walk(t, 1.0, speed=1.15); a.look((-1.2, -0.2, 1.45)); a.tie_follow_through(t, swing=1.0)
+        # round-2 review: the gaze follows the path (screen-left, level) — the
+        # old target below the head read as a bowed neck with the face up
+        a.walk(t, 1.0, speed=1.15); a.look((-1.4, -0.3, 1.58)); a.tie_follow_through(t, swing=1.0)
     elif name == 'present':
         # the presenter looks AT what he presents (screen-left, where the data
         # column lives) — the market panel read the camera-look as "face
@@ -94,6 +96,11 @@ def pose(a, name, t):
         a.idle(t); a.look((-1.6, -0.6, 1.25)); a.blink(t); a.tie_follow_through(t)
     elif name == 'talk':
         a.stand(); a.point_at(t + 10, (POINT_X * 0.55, POINT_Y - 0.18, 1.05), 0.0, side='R')
+        # round-2 review (the 4–6 s frozen presenter): the free hand explains at
+        # chest height — two open-palm beats per loop on the word clock — so
+        # the loop carries a visible arm change every 0.5 s
+        beat = 0.5 - 0.5 * math.cos(2 * math.pi * t / 0.5)
+        a.ik['hand_ik.L'].location = a._world((0.30, -0.26 - 0.05 * beat, 1.02 + 0.16 * beat))
         a.idle(t); a.talk(t, words); a.look((-1.4, -0.7, 1.3)); a.blink(t); a.tie_follow_through(t)
     elif name == 'think':
         a.stand(); a.hold('R', (-0.10, -0.24, 1.56)); a._rot('head', x=-9, z=-6)
@@ -108,8 +115,19 @@ def pose(a, name, t):
     elif name.startswith('point_'):
         z = {'low': 0.85, 'mid': 1.25, 'high': 1.65}[name.split('_')[1]]
         a.stand(); a.point_at(t, (POINT_X, POINT_Y, z), 0.0, side='R')
-        a.look((-1.4, -0.1, z)); a.idle(t); a.blink(t); a.tie_follow_through(t)
+        # round-2 review (frozen point pose): the pointing figure TALKS — mouth
+        # and word nods on the clock, the free hand explains at the chest —
+        # while the pointing hand keeps its contact (the manifest hand anchor
+        # is the R tip, unchanged). The beat period equals the hold window
+        # (0.46 s = 12 frames) so the cycling loop seams cleanly.
+        a.ik['hand_ik.L'].location = a._world((0.30, -0.26 - 0.03 * _beat(t), 1.04 + 0.10 * _beat(t)))
+        a.talk(t, words); a.look((-1.4, -0.1, z)); a.idle(t); a.blink(t); a.tie_follow_through(t)
     a.update(t)
+
+
+def _beat(t, period=0.46):
+    """0 → 1 → 0 over one loop window (0 at both ends, so the cycle seams)."""
+    return 0.5 - 0.5 * math.cos(2 * math.pi * ((t % period) / period))
 
 
 LOOPS = {

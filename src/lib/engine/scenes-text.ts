@@ -455,8 +455,17 @@ export function bigTextScene(g: SceneCtx): void {
     const skm = /^c(\d)/.exec(sk);
     const fullCh = skm ? Number(skm[1]) : 0;
     const lit = fullCh === 2 ? 0 : fullCh === 3 ? 1 : fullCh === 4 ? 2 : fullCh === 5 || fullCh === 6 ? 3 : -1;
-    const chipW = 376, chipH = 56, gap = 30; // round-1 review: 24px more air inside the longest chip
-    const x0 = (W - (4 * chipW + 3 * gap)) / 2;
+    // ROUND-2 REVIEW (chapter-chip text leaves its chip): the four chips were
+    // a fixed 376px, but "04 THE ENGINE ROOM" at 38px/700 needs ≈450 — the
+    // text ran 70px past the fill and the "K" of "02 THE YEARBOOK" crossed
+    // its border. Each chip is now sized to its OWN label (measured with the
+    // real font) and the row is centred on the measured total.
+    const chipH = 56, gap = 30, padL = 26, gapNum = 18, padR = 28;
+    ctx.save();
+    setFont(ctx, 38, 700);
+    const widths = LAYERS.map((nm, i) => padL + ctx.measureText(String(i + 1).padStart(2, '0')).width + gapNum + ctx.measureText(nm).width + padR);
+    ctx.restore();
+    let x0 = (W - (widths.reduce((a, b) => a + b, 0) + (LAYERS.length - 1) * gap)) / 2;
     // B6 FIX (market review — the four-layer rail rides into the watermark
     // band during pushes: “01 JURISDICTION tab drifts under the logo”): the
     // rail is masthead furniture; under the statement dolly's 1.22 end
@@ -469,8 +478,10 @@ export function bigTextScene(g: SceneCtx): void {
     const y0 = 116;
     LAYERS.forEach((nm, i) => {
       const rp = railYield >= 1 ? 0 : clamp01((stg - 900 - i * 140) / 380) * (1 - railYield);
+      const chipW = widths[i];
+      const cx = x0;
+      x0 += chipW + gap;
       if (rp <= 0) return;
-      const cx = x0 + i * (chipW + gap);
       const on = lit < 0 || lit === i;
       ctx.save();
       ctx.globalAlpha = rp * (on ? 0.96 : 0.8);
@@ -1350,7 +1361,9 @@ export function quoteCardScene(g: SceneCtx): void {
   // sheet — unreadable at the phone gate. Brass carries the accents.
   void soft;
   const accent = '#B88A3C';
-  const accentDeep = '#7A5A1E';
+  // ROUND-2 REVIEW (attribution 3.55:1 on the sheet): the kicker's brass
+  // deepens to an ink that holds ≈ 5.6:1 on the 0.78 paper
+  const accentDeep = '#5A4214';
   // THE SHEET — the editorial column: a full-bleed, edge-to-edge paper
   // band laid across the room (no corners, no border, no shadow — a value
   // plane, not a card). It gives the quote its feed-scale ink mass: the
@@ -1376,7 +1389,10 @@ export function quoteCardScene(g: SceneCtx): void {
       // The editorial column deepens to 728 — the paper plane closes the
       // dead band (68px above the caption pill) and the quote sits on a
       // full column, not a strip.
-      ctx.fillRect(0, 168, 1420, 560 * easeOutCubic(bp));
+      // ROUND-2 REVIEW (paper 19px from the frame edge): the sheet began at
+      // design x=0, which the 0.93 pull-back lifts off the edge. It now
+      // runs past the frame so the column is full-bleed at every camera state.
+      ctx.fillRect(-240, 168, 1660, 560 * easeOutCubic(bp));
       // V8/V1: the sheet's warm top-edge light line — the lit plane reads
       // as an object in the room, not a flat band.
       ctx.globalAlpha = ap * 0.55 * easeOutCubic(bp);
@@ -2302,7 +2318,9 @@ export function endScreenScene(g: SceneCtx): void {
         ctx.fillStyle = PALETTE.up;
         roundRect(ctx, px1 - bw2 - 30, py0 - 58, bw2 + 34, 54, 17);
         ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
+        // ROUND-2 REVIEW (badge 2.27:1): white on the jade plate; dark ink
+        // on jade measures ≈ 6.8:1
+        ctx.fillStyle = '#0E2B21';
         ctx.textAlign = 'left';
         ctx.fillText(bt2, px1 - bw2 - 13, py0 - 21);
         ctx.globalAlpha /= Math.max(bp3, 1e-6);
@@ -2461,7 +2479,9 @@ export function endScreenScene(g: SceneCtx): void {
       setFont(ctx, 38, 700, FONT_UI);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#FFFFFF';
+      // ROUND-2 REVIEW (the call to action at 2.27:1): white on jade; the
+      // CTA label takes the dark ink the badge uses (≈ 6.8:1 on jade)
+      ctx.fillStyle = '#0E2B21';
       ctx.fillText('WATCH NEXT', ax - 34, ay + 13);
       // the arrow — a chunky gold chevron INSIDE the chip
       const bounce = Math.sin(t / 480) * 6;

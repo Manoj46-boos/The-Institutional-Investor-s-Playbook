@@ -38,14 +38,19 @@ export function numberEvents(beat: TimelineBeat): NumberEvent[] {
   const out: NumberEvent[] = [];
   for (const s of beat.sentences) {
     const ws = s.words;
+    const spans: { value: string; i0: number; j0: number; startMs: number; endMs: number; word: string }[] = [];
     let i = 0;
     while (i < ws.length) {
       const p0 = split(ws[i].w)[0] || '';
       const p1 = split(ws[i].w)[1] || '';
       const next0 = ws[i + 1] ? (split(ws[i + 1].w)[0] || '') : '';
       const prev0 = i > 0 ? (split(ws[i - 1].w)[0] || '') : '';
+      // round-2 review (a "7 yrs" plate beside the 6-year clock): "a six-year
+      // hold" opened on the article and summed to 1 + 6 = 7. An article only
+      // opens a number before a SCALE or FRACTION word ("a hundred", "a
+      // half", "a point four") — never before a plain digit word.
       const starts = isNumWord(p0)
-        || ((p0 === 'a' || p0 === 'an') && (isNumWord(p1) || isNumWord(next0) || /^(half|quarter|third|point|hundred|thousand|million|billion)$/.test(next0)))
+        || ((p0 === 'a' || p0 === 'an') && (/^(half|quarter|third|point|hundred|thousand|million|billion)$/.test(p1) || /^(half|quarter|third|point|hundred|thousand|million|billion)$/.test(next0)))
         || (/^(half|quarter|third)$/.test(p0) && /^(a|an|one)$/.test(prev0))
         || p0 === 'point';
       if (!starts) { i++; continue; }
@@ -71,9 +76,21 @@ export function numberEvents(beat: TimelineBeat): NumberEvent[] {
       }
       if (!parts.length) { i++; continue; }
       const value = phraseToValue(parts, i > 0 ? norm(ws[i - 1].w) : '', j < ws.length ? norm(ws[j].w) : '');
-      if (value) out.push({ value, startMs: s.startMs + ws[i].t, endMs: s.startMs + ws[j - 1].t + ws[j - 1].d, word: parts.join(' ') });
+      if (value) spans.push({ value, i0: i, j0: j, startMs: s.startMs + ws[i].t, endMs: s.startMs + ws[j - 1].t + ws[j - 1].d, word: parts.join(' ') });
       i = Math.max(j, i + 1);
     }
+    // round-2 review ("7" and "10" plates beside a clock that reads "7–10
+    // years"): a spoken RANGE — "seven to ten years" — is ONE datum. The two
+    // events merge into a single "7–10 yrs" plate whose dedup needle then
+    // matches the range the scene shows, so the tag stands down.
+    for (let k = 0; k + 1 < spans.length; k++) {
+      const a = spans[k], b = spans[k + 1];
+      const between = ws.slice(a.j0, b.i0).map((w) => norm(w.w));
+      if (/^\d+(\.\d+)?$/.test(a.value) && between.length === 1 && between[0] === 'to') {
+        spans.splice(k, 2, { ...b, value: `${a.value}–${b.value}`, i0: a.i0, startMs: a.startMs, word: `${a.word} to ${b.word}` });
+      }
+    }
+    out.push(...spans.map(({ value, startMs, endMs, word }) => ({ value, startMs, endMs, word })));
   }
   return out;
 }
@@ -127,6 +144,10 @@ export function phraseToValue(parts: string[], prev: string, next: string): stri
   if (scaleWord === 'M') n = (total / 1e6) + cur + (frac ?? 0);
   // bare years are narrative, not data
   if (!percent && !scaleWord && !years && !dollars && !folds && !bps && Number.isInteger(n) && n >= 1900 && n <= 2099 && parts.length === 1) return '';
+  // round-2 review (an unlabelled "1" badge on the end card): a bare zero,
+  // one or two with no unit is a rhetorical count ("one decision at a
+  // time"), not a datum — it never earns a plate
+  if (!percent && !scaleWord && !years && !dollars && !folds && !bps && !parts.includes('point') && Number.isInteger(n) && n <= 2) return '';
   let s = n >= 100 ? String(Math.round(n)) : String(Math.round(n * 100) / 100);
   if (scaleWord) s = String(Math.round(n * 10) / 10) + scaleWord.toLowerCase();
   if (bps) s = Math.round(n * 10000) + ' bps';
@@ -253,8 +274,10 @@ export function drawNarrationTags(
   // the NEWEST live key phrase owns the slot (the tag tracks the voice)
   const ph = [...phrases].reverse().find((p) => !headlineHas(p.text));
   if (ph) {
+    // round-2 review (clocks "ENGINE" tag sampled at 2.04:1): the tag's
+    // exit fade shortens 140 → 70 ms — two frames instead of four below 4.5:1
     const age = t - ph.startMs, left = ph.endMs + HOLD_MS - t;
-    const a = Math.min(1, age / 140) * (left > 140 ? 1 : Math.max(0, left / 140));
+    const a = Math.min(1, age / 50) * (left > 70 ? 1 : Math.max(0, left / 70));
     if (a > 0) {
       const slide = (1 - Math.min(1, age / 260)) * 18;
       ctx.save();
@@ -263,7 +286,10 @@ export function drawNarrationTags(
       setFont(ctx, fs, 700, FONT_UI);
       while (ctx.measureText(ph.text).width > 170 && fs > 24) { fs -= 2; setFont(ctx, fs, 700, FONT_UI); }
       const tw = ctx.measureText(ph.text).width;
-      const pw = tw + 40, phh = rowH - 12;
+      // round-2 review (key-tag text on the pill border for long words):
+      // the pill had 36px on the dot's side and 4px past the text — the
+      // right pad is now a real 20px
+      const pw = tw + 36 + 20, phh = rowH - 12;
       const x = 64 - slide, y = rowY + 6;
       ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.95);
       ctx.lineWidth = 2.5;

@@ -401,32 +401,39 @@ class Analyst:
 
     # ---- walk: planted feet, hip bob, arm swing ----
     def walk(self, t, moving=1.0, speed=1.15, gesturing=()):
+        """Walks toward world −X (screen-left in the loop bank's camera — the
+        film's side hosts enter from the right edge; the engine mirrors the
+        sprite for a left-to-right walk, which flips the stride with it).
+        Round-2 review: the planted foot is now stationary on the GROUND while
+        the body passes over it (it lands 0.31·stride ahead and lifts 0.31·stride
+        behind, where the old cycle only shuffled from under the body to
+        behind), the torso stands upright, and the arms swing along the travel
+        axis, each opposite to the leg on the same side."""
         T = MOTION['walk_cycle_ms'] / 1000.0
         stride = speed * T
         for i, s in enumerate(('L', 'R')):
             lat = 0.10 if s == 'L' else -0.10
             ph = ((t / T) + i * 0.5) % 1.0
-            x_plant = self.root.x - speed * T * ph
             u = clamp01((ph - 0.62) / 0.38)
-            x = x_plant * (1 - ease_in_out(u)) + (x_plant + stride) * ease_in_out(u)
+            # q = position along the travel axis relative to the root
+            q = (0.31 - ph) * stride if ph < 0.62 else (-0.31 + 0.62 * ease_in_out(u)) * stride
             lift = 0.11 * math.sin(math.pi * u)
-            # the stride runs along world X; lateral offset follows the facing
-            stride_pos = self.root + self._dir((lat, 0.0, 0.08 + lift)) + Vector((x - self.root.x, 0, 0))
+            # the stride runs along world X (travel = −X); lateral offset follows the facing
+            stride_pos = self.root + self._dir((lat, 0.0, 0.08 + lift)) + Vector((-q, 0, 0))
             stand = self._world((lat, 0.0, 0.08))
             self.ik[f'foot_ik.{s}'].location = stand.lerp(stride_pos, moving)
         self.arm.location.z = self.root.z - 0.025 * (1 - abs(math.sin(2 * math.pi * t / T))) * moving
-        sw = math.sin(2 * math.pi * t / T)
-        # round-1 review (arm swing, upright torso): the swing widens to ±0.26 m
-        # and carries a small elbow lift; the chest leans 3° INTO the stride
-        self._rot('chest', x=-3.0 * moving)
-        self._rot('spine', x=-1.5 * moving)
-        self._chest_pitch_fn = lambda tt: -3.0 * moving
-        for s, sgn in (('L', 1), ('R', -1)):
+        # round-2 review (upright torso): the chest stays over the hips — a 1°
+        # forward trim instead of the old 4.5° bow that read as a stoop
+        self._rot('chest', x=-1.0 * moving)
+        self._chest_pitch_fn = lambda tt: -1.0 * moving
+        for s in ('L', 'R'):
             if s in gesturing:
                 continue
             rest = self.rest_hand(s)
-            fwd = sw * sgn * moving
-            self.ik[f'hand_ik.{s}'].location = rest + self._dir((0, -0.26 * fwd, 0.03 * moving + 0.05 * max(0.0, fwd)))
+            ph_a = ((t / T) + (0.0 if s == 'L' else 0.5)) % 1.0
+            qa = -0.26 * moving * math.cos(2 * math.pi * ph_a)      # forward (+) opposite the same-side leg
+            self.ik[f'hand_ik.{s}'].location = rest + Vector((-qa, 0.0, 0.03 * moving + 0.05 * moving * max(0.0, qa / 0.26)))
 
     def stand(self):
         for s, lat in (('L', 0.10), ('R', -0.10)):
@@ -540,6 +547,12 @@ class Analyst:
             yaw_w = math.atan2(d.x, -d.y)
             yaw = (yaw_w - self.yaw + math.pi) % (2 * math.pi) - math.pi
             pitch = math.atan2(d.z, math.hypot(d.x, d.y))
-            self._rot('head', x=-max(-0.5, min(0.5, pitch)) / D2R, z=max(-1.1, min(1.1, yaw)) / D2R)
+            # round-2 review (idle gaze away from the data): the pitch sign was
+            # inverted (a target BELOW the head tilted the face UP) and the yaw
+            # was applied to the ROLL axis (a sideways tilt instead of a turn).
+            # Pitch: negative = target below = the face tips DOWN. Yaw: the
+            # bone's twist axis (its own length axis) turns the face toward
+            # the target (+ = toward +X, the same handedness as yaw_w).
+            self._rot('head', x=max(-0.5, min(0.5, pitch)) / D2R, y=max(-1.1, min(1.1, yaw)) / D2R)
         self._apply_rot()
         bpy.context.view_layer.update()

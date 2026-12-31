@@ -3937,7 +3937,9 @@ export function aiDatacenterScene(g: SceneCtx): void {
 // ── statCards scene ──────────────────────────────────────────────────────────
 export function statCardsScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  bg(g, 181, 0.55);
+  // round-2 review (lamp glyph under the masthead): the stat room is a data
+  // room — like every playbook panel room it takes the clean stage
+  bg(g, 181, 0.55, undefined, false);
   // U9 (December 2026 review, Part 3 — PER-SCENE TITLES): the hardcoded
   // 'The numbers, plainly' shipped three times over three different stat
   // stories — the clearest template smell in the film. The title now
@@ -4001,7 +4003,11 @@ export function statCardsScene(g: SceneCtx): void {
   // a stacked right column — a new arrangement the viewer reads as a new
   // shot, not a re-skin. Scrub-safe: pure f(t, beat duration).
   const reStageAt = Math.min(7600, g.d * 0.48);
-  const rs = easeOutCubic(clamp01((t - reStageAt) / 700));
+  // ROUND-2 REVIEW (the hero card "re-layout jump"): the 700 ms ease-OUT
+  // spent 70% of its travel in the first 130 ms — four frames — so the
+  // sampling panel read the re-stage as a one-step jump. A 1200 ms in-out
+  // ease carries the same move as one deliberate operator re-frame.
+  const rs = easeInOutSine(clamp01((t - reStageAt) / 1200));
   // F-32 probe fix: the re-stage slides the hero RIGHT (into the space the
   // demoted row vacated) and the chip column takes the LEFT flank — the
   // presenter's hand corridor (~1350+) and the exit truck's left extreme
@@ -4489,7 +4495,12 @@ export function statCardsScene(g: SceneCtx): void {
   // — the hero card's right edge (1320) is now inside the arm's real ~168px
   // span, so the palm LANDS on the card face (at 1560 the hand saturated
   // ~70px short of the plate: the VLM's "stops at the edge without touching").
-  hostSmall(g, 1480, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 2.30), 0, 'aha', 1.4, 1, true, 0.4,
+  // ROUND-2 REVIEW (statCards clip, the 5.0 s scale pop): heroRig stepped the
+  // figure back to the 1.2 tier at 11.6 s — a 48% shrink in place that also
+  // flipped the contact band low → high (a second arm snap). A figure cannot
+  // change height on the same mark; the side host now holds ONE scale for the
+  // whole scene (2.0 — head clear of the masthead band, palm on the plate).
+  hostSmall(g, 1480, 'pointL', 19, g.H * 0.615, 2.0, 0, 'aha', 1.4, 1, true, 0.4,
     undefined, undefined, { x: hx0 + hw - 14, y: hy0 + 110, hand: 'palm' }, 'left', true);
   // C1.2/SWEEP: the palm lands ON the hero card's face — the card and its
   // registered plate are the DECLARED contact surface. All THREE value

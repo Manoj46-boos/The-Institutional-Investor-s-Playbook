@@ -3,7 +3,7 @@
  "w": 640,
  "h": 800,
  "yaw": 40.0,
- "render": "Blender 4.5.18 LTS headless, Cycles, 24 spp + OIDN, transparent film",
+ "render": "Blender 4.5.18 LTS headless, Cycles, 24 spp + OIDN, transparent film \u2014 round-2 re-render (look-at-data gaze, upright walk with arm swing, live free hand in talk/point holds)",
  "character": "The Analyst (blender/analyst_rig.py)",
  "loops": [
   {

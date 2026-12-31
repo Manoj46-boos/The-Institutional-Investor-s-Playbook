@@ -120,8 +120,13 @@ export function pbSideHost(g: SceneCtx, xIn: number, opts: PbHostOpts = {}): voi
   if (opts.expression === 'curious') pose = blendPose(pose, POSES.think, 0.3);
   const walkDur = 1500;
   const from = W + 220;
+  // ROUND-2 REVIEW (twoPrices pop at 2.7 / 3.6 s): the entrance keyed to the
+  // BEAT clock, so every beat boundary restarted the walk off-frame right —
+  // the figure vanished and walked in again mid-scene. The walk now keys to
+  // the RUN clock (every consecutive beat sharing this sceneKey): the side
+  // host arrives ONCE per scene and then holds his mark.
   const walk = opts.walk === true
-    ? walkIn(t, from, x, walkDur, opts.gesture ? POSES[(opts.gesture in POSES ? opts.gesture : 'present')] as never : undefined, rig, seed)
+    ? walkIn(g.runT, from, x, walkDur, opts.gesture ? POSES[(opts.gesture in POSES ? opts.gesture : 'present')] as never : undefined, rig, seed)
     : { x, pose, walking: false, phase: undefined as number | undefined };
   const talkAmt = g.speaking && !walk.walking ? talkEnv : 0;
   subjectHalo(ctx, walk.x, groundY - 210 * rig, 330 * rig, 0.5);
@@ -199,14 +204,17 @@ export function pbStat(
   x: number, y: number, w: number,
   big: string, label: string,
   t: number,
-  opts: { tone?: 'gold' | 'up' | 'down'; landT?: number; align?: CanvasTextAlign; bigSize?: number } = {}
+  opts: { tone?: 'gold' | 'up' | 'down'; landT?: number; align?: CanvasTextAlign; bigSize?: number; numFont?: string } = {}
 ): void {
   const tone = opts.tone ?? 'gold';
   const sq = landIn(opts.landT ?? t, 620, t);
   ctx.save();
   ctx.globalAlpha = sq.alpha;
   ctx.translate(0, (1 - easeOutCubic(clamp01((t - (opts.landT ?? t)) / 620))) * 18);
-  setFont(ctx, opts.bigSize ?? 92, 700, FONT_DISPLAY);
+  // ROUND-2 REVIEW (dealWave "person icons" over 4× / 74): Fraunces' 4 and 7
+  // carry ball terminals that, alone on a line, read as a figure. A caller
+  // can opt a numeral into the UI face (Inter) — see the dealWave rail.
+  setFont(ctx, opts.bigSize ?? 92, 700, opts.numFont ?? FONT_DISPLAY);
   ctx.fillStyle = tone === 'down' ? PALETTE.down : tone === 'up' ? PALETTE.up : PALETTE.goldDisplay;
   ctx.textAlign = opts.align ?? 'left';
   ctx.textBaseline = 'alphabetic';
@@ -258,13 +266,18 @@ export function pbDoc(
   roundRect(ctx, 0, 0, w, h, 8);
   ctx.stroke();
   // the punched header band
+  // ROUND-2 REVIEW (header rule on the sub-header's descenders): the band
+  // ended at 86 while the sub-header line sits at 96 — the rule ran through
+  // the text. The band deepens to carry both header lines (30px title at
+  // 54, 26px sub-header at 96) and the rule drops below them.
+  const bandH = 122;
   ctx.fillStyle = rgba('#0C261E', 0.06);
-  ctx.fillRect(0, 0, w, 86);
+  ctx.fillRect(0, 0, w, bandH);
   ctx.strokeStyle = rgba(PALETTE.gold, 0.35);
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(28, 86);
-  ctx.lineTo(w - 28, 86);
+  ctx.moveTo(28, bandH);
+  ctx.lineTo(w - 28, bandH);
   ctx.stroke();
   ctx.restore();
 }
@@ -283,7 +296,11 @@ export function clauseDocScene(g: SceneCtx): void {
   pbBg(g, 'gold', { furniture: false });
   lightVignette(ctx, W, H, 0.85);
   const callback = s.mode === 'callback';
-  const dx = W * 0.075, dy = H * 0.135, dw = W * 0.485, dh = H * 0.555;
+  // ROUND-2 REVIEW (hook paper 22px from the frame edge, its top 16px under
+  // the masthead): W*0.075 / H*0.135 sat inside the ch1 hero push's crop
+  // (1.12). The paper starts at the 60px-margin line and below the masthead
+  // band at that push.
+  const dx = W * 0.10, dy = H * 0.155, dw = W * 0.485, dh = H * 0.555;
   // U-02 (December 2026 review — THE COLD OPEN LEADS WITH NUMBERS): the
   // film's first 2.4 s land the deal-wave numbers (50 → 192 deals, 74 teams)
   // in the statement register before the paper arrives — the swipe decision
@@ -301,7 +318,10 @@ export function clauseDocScene(g: SceneCtx): void {
       const a = clamp01((g.stageT - at) / 220) * out;
       if (a <= 0) return;
       const strike = strikeScale(g.stageT - at, 180);
-      const x = W * (0.14 + i * 0.17), y = H * 0.46;
+      // round-2 review ("50192" during the count-in): the landing strike
+      // scaled "192" across the 106px gap onto "50" — the three numerals
+      // space out so even the strike's overshoot keeps ≈140px between them
+      const x = W * (0.115 + i * 0.215), y = H * 0.46;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.translate(x, y);
@@ -338,10 +358,13 @@ export function clauseDocScene(g: SceneCtx): void {
     // F-11 (December 2026 review): the header's two lines touched (baselines
     // 22px apart under a 30px cap). The sub drops to its own line and the
     // body starts below both.
+    // round-2 review (sub-header 3.92:1): the ink rises to the body's register
+    ctx.fillStyle = rgba('#17241D', 0.78);
     ctx.fillText('Private equity provisions · Adopted August 2024', dx + 44, dy + 96);
     // the body lines
     const hl = String(s.highlight ?? '');
-    const bodyY = dy + 156;
+    // round-2 review: the body starts below the deepened header band
+    const bodyY = dy + 192;
     const lineH = 92;
     const innerW = dw - 80;
     CLAUSE_LINES.forEach((ln, i) => {
@@ -359,14 +382,20 @@ export function clauseDocScene(g: SceneCtx): void {
         // the brass highlight bar behind the active clause
         setFont(ctx, 34, 600, FONT_UI);
         const widest = Math.max(...wrapped.map((w) => ctx.measureText(w).width));
-        const barH = 40 + wrapped.length * 40;
+        // ROUND-2 REVIEW (highlight box on the text): the bar was 40px past
+        // the last line's baseline and 5px below a wrapped line's cap — its
+        // foot sat on the next clause's ascenders and its top edge cut the
+        // caps. The bar now hugs the clause: 30px above the first cap, 14px
+        // past the last descender.
+        const barTop = ly - (wrapped.length - 1) * 20 - 30;
+        const barH = 44 + (wrapped.length - 1) * 40;
         const lw = Math.min(widest + 36, innerW);
         ctx.fillStyle = rgba(PALETTE.gold, active ? 0.22 : 0.14);
-        roundRect(ctx, dx + 34, ly - 40, lw, barH, 10);
+        roundRect(ctx, dx + 34, barTop, lw, barH, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.gold, active ? 0.85 : 0.4);
         ctx.lineWidth = 2;
-        roundRect(ctx, dx + 34, ly - 40, lw, barH, 10);
+        roundRect(ctx, dx + 34, barTop, lw, barH, 10);
         ctx.stroke();
       }
       setFont(ctx, 34, 600, FONT_UI);
@@ -374,9 +403,12 @@ export function clauseDocScene(g: SceneCtx): void {
       const top0 = ly - (wrapped.length - 1) * 20;
       wrapped.forEach((wLine, wi) => ctx.fillText(wLine, dx + 54, top0 + wi * 40));
       ctx.restore();
-      registerText(`clause:${ln.id}`, dx + 34, ly - 40 - (wrapped.length - 1) * 20, innerW, 58 + (wrapped.length - 1) * 40);
+      registerText(`clause:${ln.id}`, dx + 34, ly - 30 - (wrapped.length - 1) * 20, innerW, 58 + (wrapped.length - 1) * 40);
       if (active) {
-        // the magnifier ring — the camera pushes the eye to the clause
+        // the magnifier ring — the camera pushes the eye to the clause.
+        // round-2 review: it sat at dx+60, ON the clause's first letters (read
+        // as decor inside the highlight); it now straddles the bar's left
+        // border, clear of the text column (which starts at dx+54)
         const ring = clamp01((t - 400) / 500);
         if (ring > 0) {
           ctx.save();
@@ -384,7 +416,7 @@ export function clauseDocScene(g: SceneCtx): void {
           ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.9);
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(dx + 60, ly - 12, 16 + 10 * (1 - ring), 0, Math.PI * 2);
+          ctx.arc(dx + 34, ly - 12, 14 + 5 * (1 - ring), 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
@@ -415,7 +447,9 @@ export function clauseDocScene(g: SceneCtx): void {
   }
   // the Analyst, reading at the desk — BESIDE the paper (his fingertip
   // lands on the clause column's near edge, his body never on the type)
-  pbSideHost(g, callback ? W * 0.845 : dx + dw + 150, {
+  // round-2 review: the callback's stat column moved with the paper — its
+  // presenter's mark moves out to keep the stats clear of his body core
+  pbSideHost(g, callback ? W * 0.885 : dx + dw + 150, {
     gesture: callback ? 'present' : 'present',
     faceDir: 'left',
     walk: true,
@@ -591,8 +625,11 @@ export function dealWaveScene(g: SceneCtx): void {
     if (sp > 0) {
       ctx.save();
       ctx.globalAlpha = sp;
-      pbStat(ctx, W * 0.66, H * 0.30, W * 0.20, '4×', 'more deals in seven years', t, { landT: t - g.stageT + 400, tone: 'up' });
-      pbStat(ctx, W * 0.66, H * 0.50, W * 0.20, '74', 'teams with PE somewhere in the chain', t, { landT: t - g.stageT + 620, tone: 'gold' });
+      // ROUND-2 REVIEW: Fraunces' ball-terminal 4 and 7 read as person icons
+      // at this size (glyph sheet: evidence/round3/before/BEFORE_06_dealWave_glyphs.png);
+      // these two numerals take the UI face, which carries no terminals
+      pbStat(ctx, W * 0.66, H * 0.30, W * 0.20, '4×', 'more deals in seven years', t, { landT: t - g.stageT + 400, tone: 'up', numFont: FONT_UI });
+      pbStat(ctx, W * 0.66, H * 0.50, W * 0.20, '74', 'teams with PE somewhere in the chain', t, { landT: t - g.stageT + 620, tone: 'gold', numFont: FONT_UI });
       ctx.restore();
     }
   }
@@ -657,7 +694,14 @@ export function rulebookTableScene(g: SceneCtx): void {
     ctx.fillText(r.ticket, tx + tw * cols[1], y + rowH / 2 + 8);
     ctx.fillText(r.hold, tx + tw * cols[2], y + rowH / 2 + 8);
     ctx.fillText(r.votes, tx + tw * cols[3], y + rowH / 2 + 8);
-    ctx.fillText(r.funds, tx + tw * cols[4], y + rowH / 2 + 8);
+    // ROUND-2 REVIEW ("(typical)" on the panel border): the FUNDS cell is the
+    // widest and ran to the panel's right edge — its face shrinks (to 24px)
+    // until the whole cell sits 28px inside the border
+    const fundsX = tx + tw * cols[4];
+    let ffs = 28;
+    setFont(ctx, ffs, 600, FONT_UI);
+    while (ctx.measureText(r.funds).width > px + pw - 28 - fundsX && ffs > 24) { ffs -= 1; setFont(ctx, ffs, 600, FONT_UI); }
+    ctx.fillText(r.funds, fundsX, y + rowH / 2 + 8);
     ctx.restore();
     registerRect(`rulebook:${r.league}`, tx - 8, y, tw + 16, rowH);
   });
@@ -926,7 +970,9 @@ export function yearbookScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   pbBg(g, 'neutral');
   pbKicker(ctx, 'Act II · The yearbook', t);
-  const px = W * 0.075, py = H * 0.15, pw = W * 0.60, ph = H * 0.55;
+  // ROUND-2 REVIEW (F-02 yearbook: card border 20px from the frame edge):
+  // W*0.075 sat on the push's crop line; the panel starts at the margin line
+  const px = W * 0.10, py = H * 0.15, pw = W * 0.60, ph = H * 0.55;
   const inner = pbPanel(ctx, px, py, pw, ph, 'The Ross-Arctos Sports Franchise Index', t, { landT: t - g.stageT, kicker: 'The number that sells all of this', tone: 'gold' });
   if (!s.vol && !s.s2008 && !s.bloomberg) {
     pbStat(ctx, inner.hx, inner.hy + 90, inner.iw * 0.5, '16%', 'annualized return, ten years ending Q1 2026', t, { landT: t - g.stageT + 200, tone: 'gold', bigSize: 128 });
@@ -1141,7 +1187,8 @@ export function methodologyScene(g: SceneCtx): void {
       { text: s.survivors ? 'A record of survivors — the failed sale is not in the frame.' : '', hl: true, show: !!s.survivors },
       { text: s.concede ? 'The models carry sources of error; results are not indicative of future performance.' : '', hl: true, show: !!s.concede },
     ];
-    let yy = dy + 150;
+    // round-2 review: the body starts below the deepened header band
+    let yy = dy + 166;
     paras.forEach((p, i) => {
       if (!p.text) { yy += 96; return; }
       const la = clamp01((t - 200 - i * 300) / 480);
@@ -1380,7 +1427,10 @@ export function threeClausesScene(g: SceneCtx): void {
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · The quiet work', t);
   const active = String(s.clause ?? 'drag');
-  const px = W * 0.065, py = H * 0.16, pw = W * 0.60, ph = H * 0.53;
+  // round-2 review (the 60 px safe area): the push-in reaches 1.126 by the
+  // clip's end — a card at 0.065W landed ~12 px from the left edge; 0.085W
+  // keeps its border ≥ 70 px inside the frame for the whole move
+  const px = W * 0.085, py = H * 0.16, pw = W * 0.60, ph = H * 0.53;
   pbPanel(ctx, px, py, pw, ph, 'Three clauses do the quiet work', t, { landT: t - g.stageT, kicker: 'The stylized term sheet', tone: 'down' });
   CLAUSE_CARDS.forEach((c, i) => {
     const ca = clamp01((g.stageT - 400 - i * 280) / 520);
@@ -1436,7 +1486,9 @@ export function twoPricesScene(g: SceneCtx): void {
   // F-08 (December 2026 review): the invert beat's headline stat sat in the
   // caption zone. The rooms shorten on that beat so the stat owns a band of
   // its own ABOVE the captions (bottom ≤ 790).
-  const py = H * 0.2, ph = H * (!!s.invert ? 0.40 : 0.52);
+  // ROUND-2 REVIEW: 0.40H still put the headline's subline on the floor's back
+  // edge (design y≈728); 0.36H leaves the whole stat block above it.
+  const py = H * 0.2, ph = H * (!!s.invert ? 0.34 : 0.52);
   const rooms = [
     { x: W * 0.075, w: W * 0.38, title: 'THE SLICE ROOM', big: '$12.5B', sub: 'implied enterprise value — a minority sale, struck by seven competing funds', tone: 'gold' as const },
     { x: W * 0.485, w: W * 0.38, title: 'THE WHOLE ROOM', big: '~$11B', sub: 'standalone franchise estimate — the whole, priced for control', tone: 'up' as const },
@@ -1492,7 +1544,11 @@ export function twoPricesScene(g: SceneCtx): void {
     ctx.textAlign = 'center';
     // F-06: the label drops BELOW the arrow — the rooms' own stat labels
     // own the band above it
-    ctx.fillText('DIFFERENT ROOMS', (rooms[0].x + rooms[0].w + rooms[1].x) / 2, gy + 112);
+    // ROUND-2 REVIEW ("DIFFERENT ROOMS" straddles both card borders): the
+    // rooms are 57px apart, far less than the 290px label, so any label on
+    // the arrow's line crossed a border. The label now sits ABOVE the pair,
+    // centred over the gap — the comparison's title, clear of every edge.
+    ctx.fillText('DIFFERENT ROOMS', (rooms[0].x + rooms[0].w + rooms[1].x) / 2, py - 22);
     ctx.restore();
   }
   if (s.invert) {
@@ -1502,7 +1558,11 @@ export function twoPricesScene(g: SceneCtx): void {
       ctx.globalAlpha = ia;
       // round-1 review: the invert stat sits BELOW the rooms (never on their
       // bottom border) and inside the camera-safe left margin
-      pbStat(ctx, W * 0.075, H * 0.70, W * 0.5, 'THE DISCOUNT INVERTS', 'when seven approved funds compete for ten percent of a scarce asset', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 44 });
+      // ROUND-2 REVIEW: W*0.075 landed the headline at x=19 under the push
+      // (inside the 60px margin) and H*0.70 put its subline on the floor's
+      // back edge — the block starts at the margin line and rides just
+      // under the shortened rooms
+      pbStat(ctx, W * 0.10, H * 0.59, W * 0.5, 'THE DISCOUNT INVERTS', 'when seven approved funds compete for ten percent of a scarce asset', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 44 });
       ctx.restore();
       declareOnScreenHeadline('The slice and the whole are priced in different rooms.');
     }

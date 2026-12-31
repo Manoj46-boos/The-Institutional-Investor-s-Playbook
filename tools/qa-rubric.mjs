@@ -211,7 +211,7 @@ const RUBRIC = [
   { id: 'B-10', role: 'Art / Creative Director', area: 2, ts: [S('endScreen', 1955)],
     check: (fr) => fr[0].texts.some((b) => /ANALYST/.test(b.s)) && !fr[0].texts.some((b) => /ARCHITECT/.test(b.s)), desc: 'end screen names the Analyst' },
   { id: 'B-12', role: 'Layout / Previz Artist', area: 7, ts: [S('clauseDoc', 12)],
-    check: (fr) => fr[0].texts.filter((b) => /^(An approved|It must|It receives|The list)/.test(b.s)).every((b) => b.x + b.w <= 960 + (144 + 931 - 24 - 960) * fr[0].cam.scale + fr[0].cam.dx), desc: 'clause lines stay inside the paper' },
+    check: (fr) => fr[0].texts.filter((b) => /^(An approved|It must|It receives|The list)/.test(b.s)).every((b) => b.x + b.w <= 960 + (192 + 931 - 24 - 960) * fr[0].cam.scale + fr[0].cam.dx /* paper x: 0.075W → 0.10W (round-2 safe area) */), desc: 'clause lines stay inside the paper' },
   // ── flaws ──
   { id: 'F-01', role: 'Layout / Previz Artist', area: 7, ts: [S('twoPrices', 805), S('yearbook', 374), S('fiveDoors', 1812), S('bullLedger', 1700)],
     check: (fr) => fr.every((f) => textOverlaps(f).length === 0), desc: 'no text box overlaps another text box' },

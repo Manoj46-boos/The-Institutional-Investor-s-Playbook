@@ -345,7 +345,13 @@ const HERO_MOVES: Record<number, { scene: string; move: 'pullback' | 'push' | 't
   0: { scene: 'clauseDoc', move: 'push', amt: 0.10 },        // ch1 — push into the rulebook as the lines highlight
   1: { scene: 'rulebookTable', move: 'truck', amt: 80 },     // ch2 — travel across the rulebook rows
   2: { scene: 'methodology', move: 'push', amt: 0.11 },      // ch3 — lean into the methodology page
-  3: { scene: 'threeClauses', move: 'rise', amt: 90 },       // ch4 — rise across the three clause cards
+  // ROUND-2 REVIEW (threeClauses chip clipped by the top edge): the ch4 hero
+  // was a 90px RISE — under the 1.12 push it carried the act chip (design
+  // y=112) to y≈-60 and the card's top border onto the masthead. Vertical
+  // travel has no headroom left at the cap (the chip already lands ≈31px
+  // from the edge on drift alone), so ch4 takes the apex-safe lateral truck
+  // the host exits use; the safe-area clamp bounds it.
+  3: { scene: 'threeClauses', move: 'truck', amt: 60 },     // ch4 — track across the three clause cards
   4: { scene: 'liberty', move: 'truck', amt: 90 },           // ch5 — track the reversal 2019 → 2025
   5: { scene: 'diamond', move: 'push', amt: 0.11 },          // ch6 — lean into the cliff
   6: { scene: 'fiveDoors', move: 'pullback', amt: 0.15 },    // ch7 — the matrix breathes out as it assembles
@@ -1821,7 +1827,11 @@ export function drawFrame(
     // sides canonicalize units (yrs/years → year, % → percent), so a number the
     // scene shows in another unit form is recognised as shown
     (n) => {
-      const canon = (s: string) => s.toLowerCase().replace(/%/g, 'percent').replace(/\byrs?\b/g, 'year').replace(/\byears?\b/g, 'year').replace(/[^a-z0-9.-]/g, '').replace(/\$/g, '');
+      // round-2 review: hyphens canonicalise away too, so "6-year minimum"
+      // on a clock answers a "6 yrs" plate (and "7-10 years" a "7–10 yrs" one)
+      // (unit words match beside a digit too — the needle pre-filter strips
+      // the space, and "\byrs" never matched inside "6yrs")
+      const canon = (s: string) => s.toLowerCase().replace(/%/g, 'percent').replace(/(?<![a-z])yrs?(?![a-z])/g, 'year').replace(/(?<![a-z])years?(?![a-z])/g, 'year').replace(/[^a-z0-9.-]/g, '').replace(/\$/g, '').replace(/-/g, '');
       const needle = canon(n).replace(/^\$/, '');
       if (!needle) return false;
       const re = new RegExp(`(?<![\\d.])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d])`);

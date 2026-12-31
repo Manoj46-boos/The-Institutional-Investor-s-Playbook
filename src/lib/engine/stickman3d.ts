@@ -188,6 +188,32 @@ export function loops3dGeometry(): { feet: [number, number]; head: [number, numb
   return { feet: [MANIFEST.feet[0], MANIFEST.feet[1]], head: [MANIFEST.head[0], MANIFEST.head[1]], figH: MANIFEST.figH, w: MANIFEST.w, h: MANIFEST.h };
 }
 
+/** ROUND-2 REVIEW (the 60 px safe area): the bank's widest opaque extents
+ *  either side of the feet column, in sprite px — measured over every frame
+ *  of every loop (left 247 = the point strike, right 187 = the shock recoil). */
+export const BANK_EXT = { left: 247, right: 187 };
+export const SAFE_MARGIN = 60;
+
+/** The feet column's safe-area law: the WIDEST bank pose keeps its outermost
+ *  pixel ≥ 60 px inside the right frame edge, so no gesture (talk, present,
+ *  shock) reaches the edge whatever the staging or the camera parallax does.
+ *  Loop-independent — a stance change never shifts the feet. A walk-in still
+ *  arrives from off-frame: while walking, the clamp only engages over the
+ *  last 160 px before the limit, so the arrival has no step. */
+export function analystSafeX(x: number, rig: number, mirror: boolean, walking: boolean): number {
+  const fc = frameContext();
+  const s = (260 * rig) / MANIFEST.figH;
+  // scenes draw inside the camera stack (screen = W/2 + camX + (x − W/2)·sc),
+  // so the screen-space margin is solved back into scene space
+  const sc = Math.min(camState.scale || 1, 1.12); // the director caps the push at 1.12
+  const camX = camState.dx / sc;
+  const half = fc.W / 2;
+  const limit = half + (fc.W - SAFE_MARGIN - (mirror ? BANK_EXT.left : BANK_EXT.right) * s * sc - half - camX) / sc;
+  if (x <= limit) return x;
+  const k = walking ? clamp01((limit + 160 - x) / 160) : 1;
+  return x - k * (x - limit);
+}
+
 export interface AnalystOpts {
   /** the film's figure scale law (the number drawStickmanV2 receives) */
   rig: number;
@@ -320,6 +346,7 @@ export function drawStickmanV3(
   // the scene exactly (the parallax stands down while the touch is live).
   const hand = loop3dHand(loop, fIdx);
   let dist = NaN;
+  let solved = false; // an x-solved contact keeps its palm ON the datum
   if (hand) {
     const hx = (mirror ? MANIFEST.w - hand.x : hand.x) - fx;
     const hy = hand.y - fy;
@@ -330,6 +357,7 @@ export function drawStickmanV3(
       const gap = Math.abs(opts.pointAt.x - x);
       if (t >= opts.pointAt.t0 && gap <= reach + 200) {
         x = opts.pointAt.x - hx * s;
+        solved = true;
         const gySolved = opts.pointAt.y - hy * s;
         if (Math.abs(gySolved - gy) <= 48) gy = gySolved;
       }
@@ -339,6 +367,12 @@ export function drawStickmanV3(
   } else if (camState.contact) {
     camState.contact = { ...camState.contact, dist: NaN };
   }
+  // ROUND-2 REVIEW (the 60 px safe area): a gesture never reaches the frame
+  // edge — see analystSafeX (loop-independent, so no stance change moves the
+  // feet). A solved contact is the exception: the palm stays ON its datum.
+  const xSolved = x;
+  if (!solved) x = analystSafeX(x, opts.rig, mirror, !!opts.walking || loop === 'walk');
+  if (x !== xSolved && camState.contact) camState.contact = { ...camState.contact, x: camState.contact.x + (x - xSolved) };
   const squash = clamp01(opts.squash ?? 0);
   const sy = 1 - 0.06 * squash, sx = 1 + 0.05 * squash;
   ctx.save();
@@ -411,6 +445,16 @@ export function drawLoop3dGroundShadow(
 /** keep the old export name working for callers that used it as a band */
 export const loop3dBand = analystBand;
 
+/** The occupancy registry records SCREEN space: the figure draws inside the
+ *  camera stack, so its band is mapped through the transform the director
+ *  applies (screen = W/2 + camX + (x − W/2)·sc, push capped at 1.12) — the
+ *  same space the QA recorder measures text boxes in. */
+function bandOnScreen(b: { x: number; y: number; w: number; h: number }, W: number, H: number): { x: number; y: number; w: number; h: number } {
+  const sc = Math.min(camState.scale || 1, 1.12);
+  const camX = camState.dx / sc, camY = camState.dy / sc;
+  return { x: W / 2 + camX + (b.x - W / 2) * sc, y: H / 2 + camY + (b.y - H / 2) * sc, w: b.w * sc, h: b.h * sc };
+}
+
 /** one call for the scenes: shadow + figure + guard band + occupancy.
  *  Returns true when the 3D Analyst owns this frame's subject layer. */
 export function drawAnalyst(
@@ -425,13 +469,18 @@ export function drawAnalyst(
 ): boolean {
   loadLoops3dManifest();
   const pAmt = opts.parallax ?? 0;
-  drawLoop3dGroundShadow(ctx as never, x + camState.dx * pAmt, groundY + camState.dy * pAmt, rig, opts.alpha, 1);
+  // the shadow follows the same safe-area law as the feet (round-2 review);
+  // a contact-solved figure keeps its staged shadow column
+  const sx0 = x + camState.dx * pAmt;
+  const sx = opts.pointAt ? sx0 : analystSafeX(sx0, rig, opts.faceDir === 'right', !!opts.walking);
+  drawLoop3dGroundShadow(ctx as never, sx, groundY + camState.dy * pAmt, rig, opts.alpha, 1);
   if (!drawStickmanV3(ctx, x, groundY, t, opts)) return false;
   const d = lastAnalystDraw()!;
   const band = analystBand(d.loop, d.x, d.y, rig);
   registerRect(`analyst3d@${Math.round(d.x)},${Math.round(d.y)}`, band.x, band.y, band.w, band.h, 'host');
   const fc = frameContext();
-  registerFigureArea(fc.sceneKey, `${sceneKey}-analyst`, band.x, band.y, band.w, band.h, fc.W, fc.H, group);
+  const sb = bandOnScreen(band, fc.W, fc.H);
+  registerFigureArea(fc.sceneKey, `${sceneKey}-analyst`, sb.x, sb.y, sb.w, sb.h, fc.W, fc.H, group);
   if (d.hand) {
     // the hand's own rect: 28 px about the tip, so the guard keeps the
     // caption pill and the watermark clear of the gesture too
@@ -483,20 +532,17 @@ export function analystRoute3d(
   // phases carry toe/lift keys); a resting host may still carry a phase
   const walking = r.walkPhase !== undefined;
   let loop: Loop3dName | undefined;
+  // ROUND-2 REVIEW (the 4–6 s frozen presenter): every stance change keys to
+  // the SENTENCE clock — one flip per spoken sentence, plus a re-flip every
+  // 2.6 s inside a long sentence — so the body changes when the caption does
+  if (analystClock.sentenceId !== STANCE.sent) { STANCE.flip = 1 - STANCE.flip; STANCE.sent = analystClock.sentenceId; }
+  const term = STANCE.flip + Math.floor(analystClock.sentenceT / 2600);
   if (walking) loop = 'walk';
   else if (r.prop === 'holdCard') loop = 'hold_card';
   else if (datum) loop = undefined; // the point bank (band solved inside)
-  else if ((r.talk ?? 0) > 0.04) loop = 'talk';
+  else if ((r.talk ?? 0) > 0.04) loop = term % 2 === 0 ? 'talk' : 'think';
   else if ((p.smile ?? 0) > 0.6 && ((p.rAU ?? 0) > 110 || (p.lAU ?? 0) > 110)) loop = 'wave';
-  // ROUND-1 REVIEW (the 4–6 s frozen presenter): a stance figure without a
-  // datum alternates present ↔ think on the SENTENCE clock (and every 2.6 s
-  // inside a long sentence), so the body changes when the voice does
-  else {
-    // every sentence flips the stance; a long sentence flips again each 2.6 s
-    if (analystClock.sentenceId !== STANCE.sent) { STANCE.flip = 1 - STANCE.flip; STANCE.sent = analystClock.sentenceId; }
-    const term = STANCE.flip + Math.floor(analystClock.sentenceT / 2600);
-    loop = term % 2 === 0 ? 'present' : 'think';
-  }
+  else loop = term % 2 === 0 ? 'present' : 'think';
   const faceDir: 'left' | 'right' = datum
     ? (datum.x < cx ? 'left' : 'right')
     : (r.look ?? 0) < 0 ? 'left' : (r.look ?? 0) > 0 ? 'right' : cx > 960 ? 'left' : 'right';
@@ -512,7 +558,8 @@ export function analystRoute3d(
   if (r.hostBody) registerRect(tag, band.x, band.y, band.w, band.h, 'host', { walkGrace: walking });
   else registerRect(tag, band.x, band.y, band.w, band.h);
   const fc = frameContext();
-  registerFigureArea(fc.sceneKey, 'analyst', band.x, band.y, band.w, band.h, fc.W, fc.H);
+  const sb = bandOnScreen(band, fc.W, fc.H);
+  registerFigureArea(fc.sceneKey, 'analyst', sb.x, sb.y, sb.w, sb.h, fc.W, fc.H);
   if (d.hand) {
     const hx = d.x + ((faceDir === 'right' ? MANIFEST.w - d.hand.x : d.hand.x) - MANIFEST.feet[0]) * d.s;
     const hy = d.y + (d.hand.y - MANIFEST.feet[1]) * d.s;

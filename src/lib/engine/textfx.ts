@@ -4,7 +4,7 @@ import { chapterAccent, drawK3D, drawK } from './effects';
  * chapter transition cards, corner watermark, thin gold progress bar.
  */
 
-import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
+import { clamp01, easeInCubic, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, mixHex } from './theme';
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
@@ -279,7 +279,12 @@ export function drawCaptions(
     if (primary && style.dedup) {
       const ratio = headlineOverlapRatio(rows.flat().map((wd) => wd.w));
       if (ratio >= 0.98) return;
-      if (ratio > 0.6) dedupFade = Math.max(0, 1 - (ratio - 0.6) / 0.38);
+      // ROUND-2 REVIEW (host captions held at 3.45:1): the dissolve toward
+      // the headline HELD the pill at ~45% ink for whole windows. The pill's
+      // alpha never drops below 0.72 while it is on screen — text stays
+      // ≥ 5.5:1 on its plate — and the hand-back to the headline is the cut
+      // at the 0.98 threshold
+      if (ratio > 0.6) dedupFade = Math.max(0.72, 1 - (ratio - 0.6) / 0.38);
     }
 
     const rowH = fontSize + 22;
@@ -316,8 +321,13 @@ export function drawCaptions(
     // successor's fade-in (+120ms) — the outgoing sentence crossfades INTO
     // the incoming one; the pill never goes blank at the seam.
     const fadeOutEnd = succHoldMs !== undefined ? succHoldMs : line.end + 260;
-    const fadeIn = easeInOutSine(clamp01((tMs - line.start) / 120));
-    const fadeOut = 1 - easeInOutSine(clamp01((tMs - line.end) / Math.max(1, fadeOutEnd - line.end)));
+    // ROUND-2 REVIEW (sampled caption frames at 2.5–3.45:1): the sine fades
+    // spent half of each fade below the 0.65 alpha a 4.5:1 pill needs. The
+    // in-fade snaps up on an ease-OUT (≥ 0.72 by the second frame) and the
+    // out-fades hold on an ease-IN, so only the final two frames of a
+    // dissolve sit under the floor.
+    const fadeIn = easeOutCubic(clamp01((tMs - line.start) / 100));
+    const fadeOut = 1 - easeInCubic(clamp01((tMs - line.end) / Math.max(1, fadeOutEnd - line.end)));
     // A-9/UP-8 — TERMINAL-PUNCTUATION AWARENESS: on any pause, scrub or
     // screenshot the pill held its last window indefinitely — a fragment
     // with no terminal punctuation that reads as a truncated render. When
@@ -327,7 +337,7 @@ export function drawCaptions(
     let termFade = 1;
     if (succHoldMs === undefined && lastSpoken >= 0 && lastSpoken === len - 1 && words[lastSpoken] && /[.!\u2049!?…]$/.test(words[lastSpoken].w)) {
       const wEnd = words[lastSpoken].t + words[lastSpoken].d + 200;
-      termFade = 1 - easeInOutSine(clamp01((tMs - wEnd) / 260));
+      termFade = 1 - easeInCubic(clamp01((tMs - wEnd) / 200));
     }
     const fade = Math.min(fadeIn, fadeOut, termFade);
     // P5 (100-judge audit §13 — THE CAPTION PILL MOVES): the only element on
@@ -387,6 +397,7 @@ export function drawCaptions(
     ctx.globalAlpha = fade * dedupFade * rollEnv;
     ctx.translate(0, drawDy);
     ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
     setFont(ctx, fontSize, 700, FONT_UI);
     let gWord = 0;
     rows.forEach((row, ri) => {
@@ -411,16 +422,23 @@ export function drawCaptions(
         // text; the spoken state stays ink at ≈9.6:1.
         const since = tMs - w.t;
         const punch = activeW && since >= 0 && since < 260;
+        let advance = ctx.measureText(w.w).width;
         if (punch) {
-          // the punch: scale the word about its own center, gold fill
+          // the punch: scale the word, gold fill
+          // ROUND-2 REVIEW ("private-equitydeals", "2018,private"): the word
+          // scaled about its CENTRE, so a 330px word grew 10px into the word
+          // space on BOTH sides and the gaps closed. It now scales about its
+          // LEFT edge and the overhang is carried into the advance — the
+          // following words ride the punch and every word gap holds.
           const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
-          const ww = ctx.measureText(w.w).width;
+          const ww = advance;
           ctx.save();
-          ctx.translate(x + ww / 2, y);
+          ctx.translate(x, y);
           ctx.scale(k, k);
           ctx.fillStyle = PALETTE.goldInk;
-          ctx.fillText(w.w, -ww / 2, 0);
+          ctx.fillText(w.w, 0, 0);
           ctx.restore();
+          advance = ww * k;
         } else {
           // R10a (critique S3 — KARAOKE GHOST WORDS AT THE FEED): the unsung
           // words rode a slate blend ('#8391A5' at 0.9) that survived at 1080p
@@ -435,17 +453,21 @@ export function drawCaptions(
         if ((style.mode === 'karaoke' || fullMode) && activeW) {
           const ww = ctx.measureText(w.w).width;
           const sweep = clamp01((tMs - w.t) / Math.max(w.d, 80));
+          // ROUND-2 REVIEW (highlight boxes cutting through the glyphs): the
+          // sweep sat at 0.6·fontSize below the text's middle — exactly the
+          // descender line — so it ran through p/y/g and commas. It now
+          // parks clear below the descenders.
           ctx.fillStyle = PALETTE.goldDisplay;                 // WR: champagne karaoke sweep
-          roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
+          roundRect(ctx, x - 2, y + fontSize * 0.68, (ww + 4) * easeOutQuad(sweep), 8, 4);
           ctx.fill();
           // the 1px porcelain underline under the sweep — the highlight
           // survives the 320px transcode
           ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
           ctx.lineWidth = 1.2;
-          roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
+          roundRect(ctx, x - 2, y + fontSize * 0.68, (ww + 4) * easeOutQuad(sweep), 8, 4);
           ctx.stroke();
         }
-        x += ctx.measureText(w.w).width + spaceW;
+        x += advance + spaceW;
       }
     });
     ctx.restore();

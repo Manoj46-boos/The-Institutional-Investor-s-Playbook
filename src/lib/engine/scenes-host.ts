@@ -1466,7 +1466,13 @@ export function splitNumbersScene(g: SceneCtx): void {
     // "a character arrives ONCE per scene") — the panels arrive once and
     // stay put at every re-split seam.
     drawNumberPanel(g, W * 0.06, py - 22, vsW, panelH, 'THE MARKET', marketStats, g.sceneT, 0);
-    drawNumberPanel(g, W * 0.52, py + 22, vsW, panelH, 'THE MOOD', moodStats, g.sceneT, delay);
+    // round-2 review: the mood panel's 22px drop cost the statement chip its
+    // clearance — 10px keeps the stagger and frees the band below it
+    // round-2 review (the 60 px safe area): the mood panel sits 60 px further
+    // left so the contact-solved host (palm on its right edge, free hand
+    // gesturing) keeps his whole envelope inside the margin
+    const moodX = W * 0.52 - 60;
+    drawNumberPanel(g, moodX, py + 10, vsW, panelH, 'THE MOOD', moodStats, g.sceneT, delay);
     // PHASE 3 COMPOSITION (Fix 1 — DATA-BEAT HERO FLOOR): the vs beat's
     // hero object is the two-panel data system — x 0.06W→0.905W × panelH:
     // 1622×~370 = 28.7% of the frame, over the 18% floor (the harness
@@ -1490,9 +1496,12 @@ export function splitNumbersScene(g: SceneCtx): void {
     // palm contact target is unchanged (the reach covers the extra 48px).
     // round-1 review: the presenter stands BESIDE the mood panel (never on
     // it) — panels 0.34W, the host in the right column at the 1.3 rig
+    // round-2 review (presenter pops in a beat late): the entrance keyed to
+    // the BEAT clock, so every beat boundary re-ran the fade — the run clock
+    // fades him in ONCE per scene
     drawStickmanV2(ctx, W * 0.925, H * 0.66, 1.3, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
-      alpha: clamp01((t - 500) / 500),
+      alpha: clamp01((g.runT - 500) / 500),
       look: -0.8,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
@@ -1500,7 +1509,7 @@ export function splitNumbersScene(g: SceneCtx): void {
       // rides the panel's UPPER band (py + 100 → + 48) — at the old offset
       // the solved hand rect plated THE MOOD's chip by 13-21px under the
       // guard camera; the upper band is clear of the chip row.
-      contact: { x: W * 0.52 + vsW + 10, y: py + 48, hand: 'palm' },
+      contact: { x: moodX + vsW + 10, y: py + 48, hand: 'palm' },
     }, 27);
   } else if (mode === 'left' || mode === 'right') {
     // single-panel modes: the host owns the empty half — presenting at the
@@ -1566,8 +1575,9 @@ export function splitNumbersScene(g: SceneCtx): void {
       // (+32% frame area); the guard sweep re-certifies the envelope.
       // PHASE 3 COMPOSITION: single-panel mode — the panel system is the
       // hero; the host presents at the certified 1.55 participant band.
+      // round-2 review: the entrance keys to the RUN clock (once per scene)
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
-      alpha: clamp01((t - 400) / 500),
+      alpha: clamp01((g.runT - 400) / 500),
       look: mode === 'left' ? -0.7 : 0.7,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       parallax: true,
@@ -1600,9 +1610,11 @@ export function splitNumbersScene(g: SceneCtx): void {
         const cols = 62;
         const rows2 = Math.ceil(500 / cols);
         const fx = W * 0.08;
-        const fy = H * 0.655;
+        // round-2 review: the band drops below the statement chip (it began
+        // at 0.655H, under the chip's foot) and still clears the 1-row pill
+        const fy = H * 0.688;
         const fw = W * 0.72; // clears the host column at the right edge
-        const fh = H * 0.12;
+        const fh = H * 0.115;
         const pitX = fw / cols;
         const pitY = fh / rows2;
         for (let i = 0; i < 500; i++) {
@@ -1676,16 +1688,20 @@ export function splitNumbersScene(g: SceneCtx): void {
     // bottom edge (724) on every vs-punch frame. slotY 764 + a 36px punch
     // line (ch=54) puts the chip at 737..791: 13px clear of the panel, and
     // 73px clear of this beat's actual 1-row pill (top 864).
-    const slotY = py + panelH + 62; // ≈ 764
-    registerRect('splitNumbers:statement', W / 2 - 400, slotY - 40, 800, 80);
+    // ROUND-2 REVIEW (the chip covered the dot band's first rows): the slot
+    // sits in the band between the mood panel's foot (≈669) and the dot
+    // band's first row (≈741) — 32px chips leave 10px+ of air each side
+    const slotY = py + panelH + 44; // ≈ 703
+    registerRect('splitNumbers:statement', W / 2 - 400, slotY - 30, 800, 60);
     if (mode === 'vs-punch' && t > 700) {
-      // payoff line swaps into the slot (D-05: 40 → 36 — same chip band,
-      // 6px shorter, clears the panel bottom it used to graze)
+      // payoff line swaps into the slot
       const pp = clamp01((t - 700) / 500);
       ctx.globalAlpha = ap * pp;
-      chipLine('TWO COMPLETELY DIFFERENT STORIES.', slotY, 36, PALETTE.goldDeep, PALETTE.goldWash);
+      chipLine('TWO COMPLETELY DIFFERENT STORIES.', slotY, 32, PALETTE.goldDeep, PALETTE.goldWash);
     } else {
-      chipLine('SAME COUNTRY. SAME YEAR.', slotY, 34, PALETTE.ink, rgba('#FFFFFF', 0.96));
+      // ROUND-2 REVIEW (ivory text on a white pill, 1.1:1): dark ink on the
+      // white plate measures ≈ 13:1
+      chipLine('SAME COUNTRY. SAME YEAR.', slotY, 32, '#17241D', rgba('#FFFFFF', 0.96));
     }
     ctx.restore();
   }
@@ -1707,7 +1723,8 @@ export function splitNumbersScene(g: SceneCtx): void {
       ctx.strokeStyle = rgba(PALETTE.grid, 0.6);
       roundRect(ctx, W - tw - 160, H - 112, tw + 44, 44, 22);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.inkFaint;
+      // ROUND-2 REVIEW (grey on pale note, ≈ 2.5:1): dark ink on the white pill
+      ctx.fillStyle = '#17241D';
       ctx.textAlign = 'left';
       ctx.fillText(cornerNote, W - tw - 138, H - 83);
       ctx.restore();

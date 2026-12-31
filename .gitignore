@@ -117,3 +117,4 @@ public/thumb-v*.png
 
 # QA rubric harness build
 .qa-build/
+__pycache__/

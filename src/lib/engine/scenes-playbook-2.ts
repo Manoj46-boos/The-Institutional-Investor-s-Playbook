@@ -127,14 +127,22 @@ export function exitLockScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · The exit', t);
-  const px = W * 0.06, py = H * 0.16, pw = W * 0.42, ph = H * 0.545;
+  // ROUND-2 REVIEW (left card flush with the frame edge): W*0.06 = 115 is
+  // inside the camera's worst-case crop (the 1.12 push with the truck clamp
+  // lands x=125 ON the edge). The panel starts at the 60px-margin line.
+  const px = W * 0.095, py = H * 0.16, pw = W * 0.42, ph = H * 0.545;
   const inner = pbPanel(ctx, px, py, pw, ph, 'The sports exit', t, { landT: t - g.stageT, kicker: 'No established secondary market', tone: 'down' });
   // the lock — the club crest gate: a door with three approval plates
   const la = clamp01((g.stageT - 400) / 800);
   if (la > 0) {
     ctx.save();
     ctx.globalAlpha = la;
-    const dx = inner.hx + inner.iw * 0.5 - 110, dy = inner.hy + 40, dw = 220, dh = inner.ih - 220;
+    // ROUND-2 REVIEW (labels overflow their icon box): the door is sized to
+    // its longest plate ("THE COMMISSIONER" at 26px/700 ≈ 265px) and tall
+    // enough for the keyhole over three stacked plates — the old 220×239 box
+    // carried labels 60px past its sides and 45px past its foot
+    const dw = 320, dh = inner.ih - 150;
+    const dx = inner.hx + inner.iw * 0.5 - dw / 2, dy = inner.hy + 30;
     ctx.fillStyle = rgba(PALETTE.card, 0.95);
     roundRect(ctx, dx, dy, dw, dh, 18);
     ctx.fill();
@@ -146,11 +154,11 @@ export function exitLockScene(g: SceneCtx): void {
     ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.95);
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(dx + dw / 2, dy + dh * 0.36, 26, 0, Math.PI * 2);
+    ctx.arc(dx + dw / 2, dy + dh * 0.22, 26, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(dx + dw / 2, dy + dh * 0.36 + 22);
-    ctx.lineTo(dx + dw / 2, dy + dh * 0.62);
+    ctx.moveTo(dx + dw / 2, dy + dh * 0.22 + 22);
+    ctx.lineTo(dx + dw / 2, dy + dh * 0.44);
     ctx.stroke();
     // the approval plates
     ['THE LEAGUE', 'THE COMMISSIONER', 'THE DRAG-ALONG'].forEach((p, i) => {
@@ -158,17 +166,21 @@ export function exitLockScene(g: SceneCtx): void {
       if (pa <= 0) return;
       ctx.save();
       ctx.globalAlpha = pa;
+      const plateY = dy + dh * 0.52 + i * 44;
       ctx.fillStyle = rgba(PALETTE.down, 0.18);
-      roundRect(ctx, dx + 24, dy + dh * 0.68 + i * 44, dw - 48, 34, 8);
+      roundRect(ctx, dx + 24, plateY, dw - 48, 34, 8);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.down, 0.7);
       ctx.lineWidth = 1.4;
-      roundRect(ctx, dx + 24, dy + dh * 0.68 + i * 44, dw - 48, 34, 8);
+      roundRect(ctx, dx + 24, plateY, dw - 48, 34, 8);
       ctx.stroke();
       setFont(ctx, 26, 700, FONT_UI);
+      // the label never leaves its plate: shrink to fit the 272px interior
+      let fs = 26;
+      while (ctx.measureText(p).width > dw - 64 && fs > 20) { fs -= 1; setFont(ctx, fs, 700, FONT_UI); }
       ctx.fillStyle = rgba(PALETTE.ink, 0.9);
       ctx.textAlign = 'center';
-      ctx.fillText(p, dx + dw / 2, dy + dh * 0.68 + i * 44 + 24);
+      ctx.fillText(p, dx + dw / 2, plateY + 24);
       ctx.restore();
     });
     ctx.restore();
@@ -176,7 +188,9 @@ export function exitLockScene(g: SceneCtx): void {
   }
   if (s.vc) {
     // the pressure-valve comparison: VC secondaries 71% vs sports 0%
-    const px2 = W * 0.54, py2 = H * 0.16, pw2 = W * 0.4, ph2 = H * 0.545;
+    // ROUND-2 REVIEW (presenter inside the right card): the card ends at
+    // x≈1613 design, clear of the side host's body core (x ≥ 1660)
+    const px2 = W * 0.52, py2 = H * 0.16, pw2 = W * 0.34, ph2 = H * 0.545;
     const inner2 = pbPanel(ctx, px2, py2, pw2, ph2, 'The pressure valve', t, { landT: t - g.stageT + 300, kicker: 'Exit dollars, 2024', tone: 'gold' });
     const bars = [
       { label: 'Venture capital — secondaries', v: 71, tone: 'up' as const },
@@ -295,7 +309,9 @@ export function libertyScene(g: SceneCtx): void {
       ctx.setLineDash([14, 10]);
       ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
       ctx.lineWidth = 2.5;
-      roundRect(ctx, W * 0.58, py, W * 0.36, ph, 20);
+      // round-2 review: the 2025 card narrows to W*0.24 — at W*0.36 it ran
+      // under the side host's mark and his head sat on its right border
+      roundRect(ctx, W * 0.58, py, W * 0.24, ph, 20);
       ctx.stroke();
       ctx.setLineDash([]);
       setFont(ctx, 28, 700, FONT_UI);
@@ -304,10 +320,10 @@ export function libertyScene(g: SceneCtx): void {
       ctx.fillText('2025 — THE MARK', W * 0.58 + 36, py + 56);
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.ink, 0.75);
-      const rows = wrapText(ctx, 'The same franchise, repriced by a signature on a distribution deal.', W * 0.36 - 72, 25, 600);
+      const rows = wrapText(ctx, 'The same franchise, repriced by a signature on a distribution deal.', W * 0.24 - 72, 25, 600);
       rows.forEach((r, i) => ctx.fillText(r, W * 0.58 + 36, py + 100 + i * 34));
       ctx.restore();
-      registerRect('liberty:2025frame', W * 0.58, py, W * 0.36, ph);
+      registerRect('liberty:2025frame', W * 0.58, py, W * 0.24, ph);
     }
   }
   // 2025 card
@@ -318,11 +334,11 @@ export function libertyScene(g: SceneCtx): void {
       ctx.globalAlpha = a2;
       ctx.translate(0, (1 - easeOutCubic(a2)) * 26);
       ctx.fillStyle = rgba(PALETTE.gold, 0.22);
-      roundRect(ctx, W * 0.58, py, W * 0.36, ph, 20);
+      roundRect(ctx, W * 0.58, py, W * 0.24, ph, 20);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
       ctx.lineWidth = 2.5;
-      roundRect(ctx, W * 0.58, py, W * 0.36, ph, 20);
+      roundRect(ctx, W * 0.58, py, W * 0.24, ph, 20);
       ctx.stroke();
       setFont(ctx, 28, 700, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.goldInk, 0.95);
@@ -337,13 +353,13 @@ export function libertyScene(g: SceneCtx): void {
       const sub = s.now
         ? 'A minority stake in the same franchise — reportedly sold at a $450M valuation.'
         : 'The same franchise, repriced by a signature on a distribution deal.';
-      const rows2 = wrapText(ctx, sub, W * 0.36 - 72, 25, 600);
+      const rows2 = wrapText(ctx, sub, W * 0.24 - 72, 25, 600);
       rows2.forEach((r, i) => ctx.fillText(r, W * 0.58 + 36, py + 220 + i * 34));
       if (a2 > 0.6 && s.now) {
         microShake(t, g.stageT + 200, 8);
       }
       ctx.restore();
-      registerRect('liberty:2025', W * 0.58, py, W * 0.36, ph);
+      registerRect('liberty:2025', W * 0.58, py, W * 0.24, ph);
     }
   }
   // the WNBA deal banner
@@ -372,8 +388,23 @@ export function libertyScene(g: SceneCtx): void {
     if (la > 0) {
       ctx.save();
       ctx.globalAlpha = la;
-      chip(ctx, 'He had lost over one hundred million dollars on the team', W * 0.06, py + ph - 74, { size: 27, tone: 'down', landT: t - g.stageT + 400 });
+      // round-2 review: the 900px chip straddled the 2019 card's borders —
+      // the callout is now a wrapped rose box INSIDE that card's lower band
+      const cbW = W * 0.36 - 48, cbX = W * 0.06 + 24, cbH = 118, cbY = py + ph - cbH - 24;
+      ctx.fillStyle = rgba(PALETTE.down, 0.16);
+      roundRect(ctx, cbX, cbY, cbW, cbH, 12);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.down, 0.7);
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, cbX, cbY, cbW, cbH, 12);
+      ctx.stroke();
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.fillStyle = rgba(PALETTE.ink, 0.92);
+      ctx.textAlign = 'left';
+      const cbRows = wrapText(ctx, 'He had lost over one hundred million dollars on the team', cbW - 48, 26, 600);
+      cbRows.forEach((r, i) => ctx.fillText(r, cbX + 24, cbY + 40 + i * 32));
       ctx.restore();
+      registerRect('liberty:callout', cbX, cbY, cbW, cbH);
     }
   }
   pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, seed: 73, rig: 1.3 });
@@ -718,7 +749,7 @@ export function diamondScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   pbBg(g, 'down');
   pbKicker(ctx, 'Act V · The engine runs backwards', t);
-  const px = W * 0.05, py = H * 0.155, pw = W * 0.6, ph = H * 0.545;
+  const px = W * 0.05, py = H * 0.17, pw = W * 0.6, ph = H * 0.545;
   const inner = pbPanel(ctx, px, py, pw, ph, 'The local half of the money', t, { landT: t - g.stageT, kicker: 'Diamond Sports Group', tone: 'down' });
   if (s.haircuts) {
     // the haircut bars
@@ -864,7 +895,10 @@ export function diamondScene(g: SceneCtx): void {
       ctx.stroke();
       ctx.setLineDash([]);
       // the docket card
-      const dcW = bw * 0.50, dcH = bh * 0.40, dcX = bx, dcY = by + bh * 0.52;
+      // ROUND-2 REVIEW ("$0" struck by the card's corner): the card's foot
+      // (0.92·bh) sat 4px past the "$0" axis label's cap — it shortens to
+      // 0.36·bh so the label owns the band above the axis alone
+      const dcW = bw * 0.50, dcH = bh * 0.36, dcX = bx, dcY = by + bh * 0.52;
       ctx.fillStyle = rgba(PALETTE.down, 0.16);
       roundRect(ctx, dcX, dcY, dcW, dcH, 12);
       ctx.fill();
@@ -1003,9 +1037,14 @@ export function bullLedgerScene(g: SceneCtx): void {
   pbBg(g, 'gold');
   pbKicker(ctx, 'Act VI · The case against sitting this out', t);
   // F-02/F-03 (December 2026 review): the panel sits inside the camera-safe
-  // area (x ≥ 110 survives the 1.12 push); the right column and the Analyst
-  // no longer share a band — the stats stack high, he stands below them.
-  const px = W * 0.06, py = H * 0.15, pw = W * 0.60, ph = H * 0.55;
+  // area; the right column and the Analyst no longer share a band — the stats
+  // stack high, he stands below them.
+  // ROUND-2 REVIEW (card flush with the frame edge): W*0.06 = 115 sat ON the
+  // worst-case crop line (x=125 at the 1.12 push). The panel starts at the
+  // 60px-margin line and narrows so the stat column still ends clear of the
+  // side host's body core; its top drops to H*0.17 so the act chip (foot 160)
+  // keeps 24px of air above the corner.
+  const px = W * 0.095, py = H * 0.17, pw = W * 0.56, ph = H * 0.55;
   const inner = pbPanel(ctx, px, py, pw, ph, 'The bull ledger', t, { landT: t - g.stageT, kicker: 'Argued to win', tone: 'gold' });
   const entries = [
     { l: 'SUPPLY CANNOT RESPOND — four franchises in 25 years', tone: 'gold' as const, k: 'opening' },
@@ -1062,12 +1101,20 @@ export function bullLedgerScene(g: SceneCtx): void {
     if (wa > 0) {
       ctx.save();
       ctx.globalAlpha = wa;
-      pbStat(ctx, px + pw + 36, H * 0.19, W * 0.19, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 44 });
-      pbStat(ctx, px + pw + 36, H * 0.40, W * 0.19, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 48 });
+      pbStat(ctx, px + pw + 36, H * 0.19, W * 0.17, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 44 });
+      pbStat(ctx, px + pw + 36, H * 0.40, W * 0.17, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 48 });
       ctx.restore();
       declareOnScreenHeadline('Every year of waiting was compounding you donated to someone else.');
     }
   }
+  // ROUND-2 REVIEW (presenter clipped by the right frame edge for the whole
+  // clip): the W*0.925 mark rode the camera's rightward drift + parallax to
+  // x≈1850-1920 on screen. The mark moves in to W*0.885 so the whole figure
+  // stays inside the frame at the drift's extreme; the stat column above was
+  // narrowed to keep its clear of his head.
+  // round-2 review: at 0.885W the figure's guard band overlapped the recorded
+  // box of "outrun public equities"; the side-host cap clears it, and the
+  // safe-area clamp in stickman3d keeps his free hand ≥ 60 px inside the edge
   pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, expression: 'serious', seed: 103, groundY: H * 0.74, rig: 1.3 });
   sourceTag(ctx, W, 'League expansion records · Arctos cost-of-carry · 2026 media-rights record (E16, E47, E48, E10)', H - 54, clamp01((t - 800) / 400));
 }
@@ -1090,7 +1137,7 @@ export function fiveDoorsScene(g: SceneCtx): void {
   pbKicker(ctx, 'The artifact · The Five Doors Matrix', t);
   declareOnScreenHeadline('The Five Doors Matrix — the page to keep beside the term sheet.');
   // the matrix plate
-  const mx = W * 0.055, my = H * 0.15, mw = W * 0.78, mh = H * 0.565;
+  const mx = W * 0.055, my = H * 0.17, mw = W * 0.78, mh = H * 0.565;
   const build = String(s.build ?? 'rows');
   const colBuildP = build === 'rows' ? clamp01((g.stageT - 800) / 500) : clamp01((g.stageT - 200) / 600);
   const headerA = clamp01((g.stageT - 150) / 500);

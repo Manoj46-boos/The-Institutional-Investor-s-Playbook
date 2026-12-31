@@ -1396,7 +1396,7 @@ export function splitNumbersScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   paintBg(ctx, W, H, t, g.chapterTone);
   // P1-2 (report §12.2): every scene sits in a room — full-bleed tone plate.
-  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, chapterFamily(g.chapterIdx));
+  scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.95, chapterFamily(g.chapterIdx), { furniture: false });
   bokehField(ctx, W, H, t, { intensity: 0.9, seed: 12 });
   const mode = (s.mode as string) || 'left';
 
@@ -1457,7 +1457,7 @@ export function splitNumbersScene(g: SceneCtx): void {
     // presenter column at the right edge — the host stands BESIDE the mood
     // panel, palm ON its right edge (the contact verb the scene never had).
     // v4's mirror-break rides on: the market panel keeps its 44px lift.
-    const vsW = W * 0.36;
+    const vsW = W * 0.34;
     const delay = 300;
     // B1 FIX (deepening): the panels key to SCENE time, not group time —
     // the director's 12s cap re-split resets the group clock mid-scene and
@@ -1466,13 +1466,13 @@ export function splitNumbersScene(g: SceneCtx): void {
     // "a character arrives ONCE per scene") — the panels arrive once and
     // stay put at every re-split seam.
     drawNumberPanel(g, W * 0.06, py - 22, vsW, panelH, 'THE MARKET', marketStats, g.sceneT, 0);
-    drawNumberPanel(g, W * 0.545, py + 22, vsW, panelH, 'THE MOOD', moodStats, g.sceneT, delay);
+    drawNumberPanel(g, W * 0.52, py + 22, vsW, panelH, 'THE MOOD', moodStats, g.sceneT, delay);
     // PHASE 3 COMPOSITION (Fix 1 — DATA-BEAT HERO FLOOR): the vs beat's
     // hero object is the two-panel data system — x 0.06W→0.905W × panelH:
     // 1622×~370 = 28.7% of the frame, over the 18% floor (the harness
     // asserts it).
     registerHeroObject(g.beat.scene.sceneKey ?? g.beat.scene.type, 'vs-panel-system',
-      W * 0.845, panelH, W, H);
+      W * 0.80, panelH, W, H);
     // the host — beside the mood panel he narrates, palm ON its right edge.
     // 100-JUDGE VISUAL AUDIT (Fix 3 — HOST-SCALE HIERARCHY): 0.94W/0.95 rig
     // was the film's second-smallest host — a cropped speck at the frame
@@ -1488,7 +1488,9 @@ export function splitNumbersScene(g: SceneCtx): void {
     // (torso 84, head 0.78) widened the right-side figure ~30px and the
     // old x crossed the frame edge by 29px under the guard camera. The
     // palm contact target is unchanged (the reach covers the extra 48px).
-    drawStickmanV2(ctx, W * 0.845, H * 0.645, 1.5, t, {
+    // round-1 review: the presenter stands BESIDE the mood panel (never on
+    // it) — panels 0.34W, the host in the right column at the 1.3 rig
+    drawStickmanV2(ctx, W * 0.925, H * 0.66, 1.3, t, {
       pose: Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking, sentenceId: g.sentenceId, sentenceT: g.sentenceT, wordTimes: g.gWordTimes }),
       alpha: clamp01((t - 500) / 500),
       look: -0.8,
@@ -1498,7 +1500,7 @@ export function splitNumbersScene(g: SceneCtx): void {
       // rides the panel's UPPER band (py + 100 → + 48) — at the old offset
       // the solved hand rect plated THE MOOD's chip by 13-21px under the
       // guard camera; the upper band is clear of the chip row.
-      contact: { x: W * 0.545 + vsW + 8, y: py + 48, hand: 'palm' },
+      contact: { x: W * 0.52 + vsW + 10, y: py + 48, hand: 'palm' },
     }, 27);
   } else if (mode === 'left' || mode === 'right') {
     // single-panel modes: the host owns the empty half — presenting at the
@@ -1628,11 +1630,12 @@ export function splitNumbersScene(g: SceneCtx): void {
         // the half labels — the band says what it shows (LABEL_FLOOR: the
         // 26px labels were below the film's own 34px label floor)
         setFont(ctx, 34, 700);
+        // round-1 review (illegible half labels): chalk ink on the dark floor band
         ctx.textAlign = 'left';
-        ctx.fillStyle = PALETTE.up;
+        ctx.fillStyle = rgba(PALETTE.ink, 0.94);
         ctx.fillText('the market half', fx + 4, fy - 14);
         ctx.textAlign = 'right';
-        ctx.fillStyle = PALETTE.down;
+        ctx.fillStyle = rgba(PALETTE.ink, 0.94);
         ctx.fillText('the mood half', fx + fw - 4, fy - 14);
         ctx.restore();
       }

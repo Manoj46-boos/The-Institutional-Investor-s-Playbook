@@ -847,7 +847,7 @@ export function scenePlate(
   // so the room reads as teal / coral / gold, never grey-sage.
   let soft = mixHex(
     softBase,
-    tone === 'down' ? PALETTE.down
+    tone === 'down' ? mixHex(PALETTE.down, PALETTE.bgTop, 0.55)
     : tone === 'gold' ? PALETTE.gold
     : PALETTE.up,
     0.17
@@ -874,16 +874,19 @@ export function scenePlate(
       // IIP: per-chapter hue drift inside the green register — the seven
       // rooms separate side-by-side: brass clause, jade gate, moss ledger,
       // sienna clause, mint stands, copper engine, brass verdict apex.
-      0: [PALETTE.gold, 0.26],
+      // round-1 review (ONE GREEN WALL GRADE): every chapter tint stays inside
+      // the green family (hue 120-160); chapters separate by VALUE, not by
+      // leaving green for olive, khaki or steel
+      0: ['#1F6B45', 0.26],
       1: [mixHex(PALETTE.up, PALETTE.bgTop, 0.60), 0.20],
-      2: ['#7FA98F', 0.22],
+      2: ['#6FA887', 0.22],
       // F-19 (December 2026 review — EVERY ROOM STAYS GREEN): the sienna
       // chapters mix their accent INTO the green wall (65%) instead of
       // laying sienna over it — copper stays an accent, never a room.
-      3: [mixHex(PALETTE.down, PALETTE.bgTop, 0.65), 0.24],
+      3: ['#2E8A5E', 0.24],
       4: [PALETTE.upVivid, 0.16],
-      5: [mixHex(PALETTE.down, PALETTE.bgTop, 0.65), 0.22],
-      6: [PALETTE.gold, 0.30],
+      5: ['#3C8F63', 0.22],
+      6: ['#2A7A4F', 0.30],
     };
     // F-07 (December 2026 review — ROOM HUE DRIFT WITHIN A CHAPTER):
     // custody scenes alternated navy-blue and teal-green washes beat to
@@ -928,15 +931,15 @@ export function scenePlate(
   const vividUp = mixHex(PALETTE.upVivid, PALETTE.upSoft, 0.45);
   // WR: the per-chapter vivid wash rides on a direct source-over layer
   const mintTint: Record<number, [string, number]> = {
-    0: [PALETTE.gold, 0.30],
+    0: ['#1F6B45', 0.30],
     // F-16 companion: the vivid wash layer takes the same 60%-toward-navy
     // slate — the room's two wash layers agree (both green layers read as
     // one off-palette green room when they disagreed with nothing).
     1: [mixHex(PALETTE.up, '#0E2B21', 0.60), 0.10],
-    2: [PALETTE.down, 0.20],
-    3: ['#6E87B8', 0.24],
+    2: ['#2E8A5E', 0.20],
+    3: ['#2E8A5E', 0.24],
     4: [PALETTE.upVivid, 0.18],
-    5: [PALETTE.gold, 0.34],
+    5: ['#3C8F63', 0.34],
   };
   // F-07 companion: the vivid layer obeys the same chapter hue law.
   const mt = washChapter >= 0 ? mintTint[washChapter] : undefined;

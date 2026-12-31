@@ -443,9 +443,11 @@ const outDir = path.join(EVID, MODE);
 fs.mkdirSync(outDir, { recursive: true });
 const results = [];
 const extra = { contact: false, contactScenes: 0 };
+let THUMB_CANVAS = null;   // the thumbnail canvas itself (the F-22 evidence is the thumbnail, not frame 0)
 const saveFrame = (id, label, ms) => {
-  if (shownT !== ms) renderFrame(ms);   // the canvas must hold THIS frame
   const p = path.join(outDir, `${MODE.toUpperCase()}_${id}_${label}.png`);
+  if (label === 'thumb' && THUMB_CANVAS) { fs.writeFileSync(p, THUMB_CANVAS.toBuffer('image/png')); return path.basename(p); }
+  if (shownT !== ms) renderFrame(ms);   // the canvas must hold THIS frame
   fs.writeFileSync(p, canvas.toBuffer('image/png'));
   return path.basename(p);
 };
@@ -517,6 +519,7 @@ function thumbFrame() {
   const cctx = new Proxy(c.getContext('2d'), { get(t, p) { const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, p, v) { t[p] = v; return true; } });
   drawThumbnail(cctx, 1280, 720, 1);
   const texts = REC.texts; REC = null; shownT = -1;
+  THUMB_CANVAS = c;   // the evidence PNG is the THUMBNAIL itself (round-1 review: frame 0 was saved instead)
   return { texts, figs: [], cam: { scale: 1 }, t: 0 };
 }
 

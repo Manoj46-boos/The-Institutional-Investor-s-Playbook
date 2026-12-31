@@ -14,6 +14,7 @@ import { pivotTakeStart } from './pivots';
 import { lineChart, lineChartYBounds, pieChart, barRow, dotGrid, gauge, statCard, sourceTag, sceneTitle, wrapText, chartDebug, countUp, parseNumericLabel, formatNumericLabel } from './charts';
 import { Stickman, POSES, blendPose, accentPulse, take, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
+import { loops3dReady } from './stickman3d';
 import { walkStrike, walkPush } from './scenes-host';
 import { registerRect, registerText, registerTextContrast, declareHostContact } from './collision';
 // PHASE 1 (100-Judge audit Table 6): the prop ledger + the scale law are
@@ -343,7 +344,9 @@ function hostSmall(
       pelvisTilt: (pose.pelvisTilt ?? 0) + altW * 2.2 * shiftK,
     };
   }
-  if (shelf) {
+  // round-1 review: the 3D Analyst carries his own contact shadow — the
+  // pale plinth slab draws only under the 2D fallback figure
+  if (shelf && !loops3dReady()) {
     // PHASE 2 (audit §6 — OWNED FURNITURE AT FUNCTIONAL ALPHA): the shelf
     // was whisper-register (0.10/0.16) — "designed texture that cannot
     // clear the transcode is decoration, by the pipeline's own two-tier
@@ -4487,7 +4490,7 @@ export function statCardsScene(g: SceneCtx): void {
   // span, so the palm LANDS on the card face (at 1560 the hand saturated
   // ~70px short of the plate: the VLM's "stops at the edge without touching").
   hostSmall(g, 1480, 'pointL', 19, g.H * 0.615, heroRig(g.sceneT, 2.0, 4600, 2.30), 0, 'aha', 1.4, 1, true, 0.4,
-    undefined, undefined, { x: 1305, y: 470, hand: 'palm' }, 'left', true);
+    undefined, undefined, { x: hx0 + hw - 14, y: hy0 + 110, hand: 'palm' }, 'left', true);
   // C1.2/SWEEP: the palm lands ON the hero card's face — the card and its
   // registered plate are the DECLARED contact surface. All THREE value
   // planes' plate ids join (card@ via card(), toneRoom@ via toneRoom(),

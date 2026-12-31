@@ -213,7 +213,9 @@ export function bokehField(
     const band = 0;                        // the ONE band (U11)
     const depth = 0.95;
     const speed = 16;
-    const bx = (hash01(i * 3.7 + seed) * W + drift(t / 9000 + i * 3, i) * 40 * depth - camX2 * depth + W) % W;
+    // round-1 review: every disc owns a horizontal lane (low-discrepancy
+    // placement) — discs can no longer stack into a readable shape
+    const bx = (((i + 0.5) / N) * W + (hash01(i * 3.7 + seed) - 0.5) * 0.07 * W + drift(t / 9000 + i * 3, i) * 40 * depth - camX2 * depth + W) % W;
     const by =
       (hash01(i * 7.1 + seed * 5) * H - (t / 1000) * speed - camY2 * depth + Math.sin(t / 5000 + i) * 20 + H * 4) % H;
     // v8: on a white canvas only the GOLD motes are visible — at 0.45
@@ -229,8 +231,10 @@ export function bokehField(
     // AUDIT-2: every radius multiplies by camState.scale — the field now
     // participates in the camera (the "world zooms and the effects do
     // not" flat-read, fixed at every call site from one factor).
+    // round-1 review (the "ghost glyph"): discs capped at 46px so a stack of
+    // them can never read as a letter over a card corner
     const r = Math.min(
-      (band === 0 ? 54 + hash01(i * 2.3) * 14 : 36 + hash01(i * 2.3) * 10)
+      (band === 0 ? 40 + hash01(i * 2.3) * 6 : 36 + hash01(i * 2.3) * 10)
         * (isGold ? 0.72 : 1),
       isGold ? 14 : 1e9
     ) * camState.scale;
@@ -242,7 +246,7 @@ export function bokehField(
     // measured as nothing at 1080p and less at the feed - dead render cost.
     // The lens register rises to 0.15: present, still atmosphere, never a
     // screen.
-    const discA = 0.15 * intensity;
+    const discA = 0.10 * intensity;
     // WR: the lens discs on navy run WARM champagne + cool steel — the
     // dusk interior's two light families (no mint on the reserve palette)
     const warm = i % 3 === 0;

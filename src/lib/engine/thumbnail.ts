@@ -13,6 +13,7 @@
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont } from './theme';
 import { POSES } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
+import { drawAnalyst, loops3dReady } from './stickman3d';
 import { drawK } from './effects';
 
 export interface ThumbVariant {
@@ -92,8 +93,15 @@ export function drawThumbnail(
   // the punchline — chalk with a heavy ink stroke, crop-safe
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const size = W * 0.082;
-  ctx.font = `700 ${size}px ${FONT_DISPLAY}`;
+  // round-1 review (the headline met the frame edge and the presenter): the
+  // punchline fits ITS column (x 0.30W → 0.69W) — the font shrinks before any
+  // line may run under the presenter or past the safe area
+  let size = W * 0.082;
+  const maxW = W * 0.39;
+  for (const ln of v.punch) {
+    ctx.font = `700 ${size}px ${FONT_DISPLAY}`;
+    while (size > W * 0.05 && ctx.measureText(ln).width > maxW) { size -= 2; ctx.font = `700 ${size}px ${FONT_DISPLAY}`; }
+  }
   const y0 = H * 0.335;
   v.punch.forEach((ln, i) => {
     const y = y0 + i * size * 1.12;
@@ -126,7 +134,8 @@ export function drawThumbnail(
   setFont(ctx, W * 0.026, 600, FONT_UI);
   ctx.fillStyle = rgba('#17241D', 0.8);
   ctx.fillText(v.badge.label.toUpperCase(), bx + W * 0.018, by + bh * 0.82);
-  // the Analyst — worried, hands up, on the light side
+  // the Analyst — the 3D shock pose (lean-back, hands up), on the light side
+  if (loops3dReady() > 0 && drawAnalyst(ctx as never, 'thumb', W * 0.86, H * 0.87, W / 1920 * 2.3, 1200, { rig: W / 1920 * 2.3, alpha: 1, faceDir: 'left', loop: 'shock', seed: 5 })) return;
   drawStickmanV2(ctx, W * 0.845, H * 0.86, W / 1920 * 2.6, 1200, {
     pose: POSES.shock,
     alpha: 1,

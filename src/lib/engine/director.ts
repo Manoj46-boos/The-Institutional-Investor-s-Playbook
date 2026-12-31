@@ -9,7 +9,7 @@ import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hash01 , hashStr } fr
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 import { wrapText } from './charts';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, dofPass, chapterAccent, drawK3D, entranceOffset, impactRing } from './effects';
-import { subjectLedger } from './stickman3d';
+import { subjectLedger, analystClock } from './stickman3d';
 import { drawNarrationTags } from './narration'; // F-BG-2: fgBokeh import removed with the dead function; U11: impactRing for the 30/60/90% re-hooks
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
@@ -139,7 +139,10 @@ const CHAPTER_TONES: Array<'up' | 'down' | 'gold' | 'neutral'> = [
 const CHAPTER_ACCENT_SIDE: Array<'left' | 'right' | 'none'> = [
   // IIP: corner garnish stays off wherever the chapter's own opening beat
   // fills both corners (chrome never fights content).
-  'none', 'none', 'left', 'none', 'none', 'none', 'none',
+  // round-1 review: the yearbook chapter's left-corner monogram landed on
+  // its own index panel ("ghost logo through the card") — every chapter's
+  // opening frame now carries content in both corners, so the garnish is off
+  'none', 'none', 'none', 'none', 'none', 'none', 'none',
 ];
 
 interface Group {
@@ -1180,7 +1183,9 @@ export function drawFrame(
     // value-plane rotation's key (theme.valuePlaneFor(g.chapterIdx)).
     chapterIdx: beat.origChapter, // U7: original chapter (rooms/tints/planes key here)
   };
-
+  // the Analyst's gesture clock: the 3D route changes stance on the sentence
+  analystClock.sentenceId = activeSent?.lineId ?? '';
+  analystClock.sentenceT = activeSent !== null ? t - activeSent.startMs : 0;
   // UP-3b: the CAMERA layer opens INSIDE the design-grid wrapper (opened
   // above the base coat) — the restore at the layer's end pops the camera
   // transform only, leaving the overlay pipeline in design space.
@@ -1809,13 +1814,20 @@ export function drawFrame(
   // clearance band the scenes keep clear, unless the scene already shows
   // it; every sentence lands its key phrase on the band's left. One content
   // event per thought — the frame changes when the voice changes thought.
-  // the token must stand alone: not glued to a digit, a letter or a decimal
-  // point ("E10" in a source reference is not the number ten)
-  const boundary = (needle: string): RegExp => new RegExp(`(^|[^A-Za-z\\d.])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
   tagsDrawn = drawNarrationTags(ctx, W, H, beat, t,
     // a NUMBER counts as on screen when any string carries it as a whole
     // token ("10" is not "inside" 100% or 2018) — the QA rubric's boundary law
-    (n) => { const re = boundary(n); for (const v of seenText) if (re.test(v)) return true; return false; },
+    // round-1 review ("7 yrs" tag detached from the "7-10 years" clock): both
+    // sides canonicalize units (yrs/years → year, % → percent), so a number the
+    // scene shows in another unit form is recognised as shown
+    (n) => {
+      const canon = (s: string) => s.toLowerCase().replace(/%/g, 'percent').replace(/\byrs?\b/g, 'year').replace(/\byears?\b/g, 'year').replace(/[^a-z0-9.-]/g, '').replace(/\$/g, '');
+      const needle = canon(n).replace(/^\$/, '');
+      if (!needle) return false;
+      const re = new RegExp(`(?<![\\d.])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d])`);
+      for (const v of seenText) if (re.test(canon(v))) return true;
+      return false;
+    },
     isOneRowScene ? 902 : 836,
     // a KEY PHRASE counts as on screen only when a headline carries it
     (p) => { for (const v of seenBig) if (v.includes(p)) return true; return false; });

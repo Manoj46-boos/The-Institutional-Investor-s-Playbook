@@ -282,6 +282,28 @@ export function drawStickmanV3(
   const p = assetPath(loop, fIdx);
   const img = cache.get(p);
   if (!img) return false;
+  // ROUND-1 REVIEW (a gesture on every caption change, never a pop): when
+  // the routed loop changes — present ↔ think on the sentence clock, a
+  // point strike after a stance — the outgoing loop keeps cycling UNDER
+  // the new one for 180 ms. Designed continuations (strike → hold of the
+  // same band, the walk, the shock) cut as animated.
+  const fadeKey = `${Math.round(xIn)}|${Math.round(groundY)}|${mirror ? 1 : 0}`;
+  const prev = LAST_LOOP.get(fadeKey);
+  let under: { img: Img; fIdx: number; loop: string } | null = null;
+  let underA = 0;
+  const cont = (a: string, b: string): boolean =>
+    (/_strike$/.test(a) && /_hold$/.test(b) && a.replace(/_strike$/, '') === b.replace(/_hold$/, ''))
+    || b === 'walk' || a === 'walk' || a === 'shock' || b === 'shock';
+  if (prev && prev.loop !== loop && !cont(prev.loop, loop) && prev.t !== undefined && t >= prev.t) {
+    const k = Math.min(1, (t - prev.t) / 180);
+    if (k < 1) {
+      const ps = specOf(prev.loop);
+      const pf = ps ? Math.floor(((t / 1000) * fps + seedOff)) % ps.frames : 0;
+      const pImg = ps ? cache.get(assetPath(prev.loop, pf)) : undefined;
+      if (pImg) { under = { img: pImg, fIdx: pf, loop: prev.loop }; underA = 1 - k; }
+    }
+  }
+  if (!prev || prev.loop !== loop) LAST_LOOP.set(fadeKey, { loop, t });
 
   // the film's scale law: the figure is 260 × rig px tall
   const targetH = 260 * opts.rig;
@@ -323,6 +345,7 @@ export function drawStickmanV3(
   ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha));
   ctx.translate(x, gy);
   if (mirror) ctx.scale(-sx, sy); else ctx.scale(sx, sy);
+  if (under) { ctx.globalAlpha *= underA; ctx.drawImage(under.img as never, -fx * s, -fy * s, dw, dh); ctx.globalAlpha = Math.max(0, Math.min(1, opts.alpha)); }
   ctx.drawImage(img as never, -fx * s, -fy * s, dw, dh);
   ctx.restore();
   subjectLedger.v3++;
@@ -342,6 +365,11 @@ export interface CanvasDrawCtx {
  *  draws painted the frame (reset by the director; read by the QA rubric) */
 export const subjectLedger = { v3: 0, v2: 0 };
 let v3Drawn: { loop: string; fIdx: number; x: number; y: number; s: number; hand: { side: 'L' | 'R'; x: number; y: number } | null } | null = null;
+const LAST_LOOP = new Map<string, { loop: string; t?: number }>();
+/** the director's sentence clock for the Analyst route (set per frame) */
+export const analystClock = { sentenceId: '', sentenceT: 0 };
+const STANCE = { sent: '', flip: 0 };
+
 
 /** what the last drawStickmanV3 drew (for the ground shadow + the guard) */
 export function lastAnalystDraw(): typeof v3Drawn { return v3Drawn; }
@@ -460,6 +488,15 @@ export function analystRoute3d(
   else if (datum) loop = undefined; // the point bank (band solved inside)
   else if ((r.talk ?? 0) > 0.04) loop = 'talk';
   else if ((p.smile ?? 0) > 0.6 && ((p.rAU ?? 0) > 110 || (p.lAU ?? 0) > 110)) loop = 'wave';
+  // ROUND-1 REVIEW (the 4–6 s frozen presenter): a stance figure without a
+  // datum alternates present ↔ think on the SENTENCE clock (and every 2.6 s
+  // inside a long sentence), so the body changes when the voice does
+  else {
+    // every sentence flips the stance; a long sentence flips again each 2.6 s
+    if (analystClock.sentenceId !== STANCE.sent) { STANCE.flip = 1 - STANCE.flip; STANCE.sent = analystClock.sentenceId; }
+    const term = STANCE.flip + Math.floor(analystClock.sentenceT / 2600);
+    loop = term % 2 === 0 ? 'present' : 'think';
+  }
   const faceDir: 'left' | 'right' = datum
     ? (datum.x < cx ? 'left' : 'right')
     : (r.look ?? 0) < 0 ? 'left' : (r.look ?? 0) > 0 ? 'right' : cx > 960 ? 'left' : 'right';

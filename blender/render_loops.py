@@ -87,11 +87,14 @@ def pose(a, name, t):
     if name == 'walk':
         a.walk(t, 1.0, speed=1.15); a.look((-1.2, -0.2, 1.45)); a.tie_follow_through(t, swing=1.0)
     elif name == 'present':
+        # the presenter looks AT what he presents (screen-left, where the data
+        # column lives) — the market panel read the camera-look as "face
+        # pointing away from the data"
         a.stand(); a.point_at(t + 10, (POINT_X * 0.8, POINT_Y - 0.12, 1.18), 0.0, side='R')
-        a.idle(t); a.look(cam_pt); a.blink(t); a.tie_follow_through(t)
+        a.idle(t); a.look((-1.6, -0.6, 1.25)); a.blink(t); a.tie_follow_through(t)
     elif name == 'talk':
         a.stand(); a.point_at(t + 10, (POINT_X * 0.55, POINT_Y - 0.18, 1.05), 0.0, side='R')
-        a.idle(t); a.talk(t, words); a.look(cam_pt); a.blink(t); a.tie_follow_through(t)
+        a.idle(t); a.talk(t, words); a.look((-1.4, -0.7, 1.3)); a.blink(t); a.tie_follow_through(t)
     elif name == 'think':
         a.stand(); a.hold('R', (-0.10, -0.24, 1.56)); a._rot('head', x=-9, z=-6)
         a.idle(t); a.look((-0.6, -0.4, 1.2)); a.blink(t); a.tie_follow_through(t)
@@ -189,7 +192,7 @@ def main():
             side = spec['hand'] if isinstance(spec['hand'], str) else ('R' if spec['hand'] else None)
             if side:
                 hb = a.arm.pose.bones[f'hand.{side}']
-                tip = a.arm.matrix_world @ (hb.tail + (hb.tail - hb.head) * 0.55)
+                tip = a.arm.matrix_world @ (hb.tail + (hb.tail - hb.head) * 0.40)
                 hands.append({'R' if side == 'R' else 'L': project(cam, tip)})
             else:
                 hands.append({})

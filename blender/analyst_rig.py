@@ -251,8 +251,12 @@ class Analyst:
             limb(f'forearm.{s}', 0.038, 0.034, m['skin'])
             h0, h1 = R[f'hand.{s}']
             bm = bmesh.new()
-            _sphere(bm, h0, 0.045)
-            _capsule(bm, h0, h1 + (h1 - h0) * 0.55, 0.016, 0.013, 12)   # index finger
+            _sphere(bm, h0, 0.046)
+            # round-1 review ("cone fingertips"): the index is shorter and
+            # thicker with a rounded tip, and a thumb closes the mitten
+            _capsule(bm, h0, h1 + (h1 - h0) * 0.40, 0.021, 0.018, 12)   # index finger
+            side_v = Vector((0.0, 0.0, 1.0)).cross(h1 - h0).normalized() * (0.03 if s == 'L' else -0.03)
+            _capsule(bm, h0 + side_v * 0.6, h0 + (h1 - h0) * 0.55 + side_v, 0.017, 0.015, 10)  # thumb
             ob = _mesh_object(f'Analyst_hand.{s}', bm, m['skin'], col)
             _bind(ob, arm, lambda co, b=f'hand.{s}': {b: 1.0})
             limb(f'thigh.{s}', 0.062, 0.052, m['suit_dark'])
@@ -412,11 +416,17 @@ class Analyst:
             self.ik[f'foot_ik.{s}'].location = stand.lerp(stride_pos, moving)
         self.arm.location.z = self.root.z - 0.025 * (1 - abs(math.sin(2 * math.pi * t / T))) * moving
         sw = math.sin(2 * math.pi * t / T)
+        # round-1 review (arm swing, upright torso): the swing widens to ±0.26 m
+        # and carries a small elbow lift; the chest leans 3° INTO the stride
+        self._rot('chest', x=-3.0 * moving)
+        self._rot('spine', x=-1.5 * moving)
+        self._chest_pitch_fn = lambda tt: -3.0 * moving
         for s, sgn in (('L', 1), ('R', -1)):
             if s in gesturing:
                 continue
             rest = self.rest_hand(s)
-            self.ik[f'hand_ik.{s}'].location = rest + self._dir((0, -0.16 * sw * sgn * moving, 0.03 * moving))
+            fwd = sw * sgn * moving
+            self.ik[f'hand_ik.{s}'].location = rest + self._dir((0, -0.26 * fwd, 0.03 * moving + 0.05 * max(0.0, fwd)))
 
     def stand(self):
         for s, lat in (('L', 0.10), ('R', -0.10)):
@@ -485,7 +495,7 @@ class Analyst:
 
     def idle(self, t):
         br = math.sin(2 * math.pi * t / 3.6)
-        self._rot('chest', x=1.2 * br)
+        self._rot('chest', x=-1.5 + 1.2 * br)
         self._rot('spine', z=0.6 * math.sin(2 * math.pi * t / 5.1))
         self.arm.location.z += 0.004 * br
 

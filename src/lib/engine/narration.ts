@@ -214,10 +214,14 @@ export function drawNarrationTags(
   const rowY = pillTop + 2;                 // the pill's first row
   // NUMBER tags — right end of the row, ivory plate, display ink
   // the dedup needle keeps the unit: a scene showing "12" has not shown "12%"
-  const numsShown = nums.filter((n) => !onScreen(n.value.replace(/[^0-9a-z.%×]/gi, '').replace(/^\$/, '')));
+  const numsShown = nums.filter((n) => !onScreen(n.value.replace(/[^0-9a-z.%×]/gi, '').replace(/^\$/, '')))
+    // round-1 review (two "1" plates stacked): one plate per distinct value
+    .filter((n, i, arr) => arr.findIndex((m) => m.value === n.value) === i);
   numsShown.slice(0, 2).forEach((n, i) => {
     const age = t - n.startMs, left = n.endMs + HOLD_MS - t;
-    const a = Math.min(1, age / 160) * Math.min(1, left / 300);
+    // round-1 review (dim caption states): full ink for the whole hold; the
+    // fade is a 140 ms exit, never a long half-transparent tail
+    const a = Math.min(1, age / 120) * (left > 140 ? 1 : Math.max(0, left / 140));
     if (a <= 0) return;
     const punch = 1 + 0.12 * Math.sin(Math.min(1, age / 220) * Math.PI);
     ctx.save();
@@ -250,7 +254,7 @@ export function drawNarrationTags(
   const ph = [...phrases].reverse().find((p) => !headlineHas(p.text));
   if (ph) {
     const age = t - ph.startMs, left = ph.endMs + HOLD_MS - t;
-    const a = Math.min(1, age / 180) * Math.min(1, left / 300);
+    const a = Math.min(1, age / 140) * (left > 140 ? 1 : Math.max(0, left / 140));
     if (a > 0) {
       const slide = (1 - Math.min(1, age / 260)) * 18;
       ctx.save();

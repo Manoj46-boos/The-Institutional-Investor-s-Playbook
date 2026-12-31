@@ -938,22 +938,24 @@ export function drawProgressBar(
   progress: number,
   chapterFracs: number[]
 ): void {
-  const y = H - 8;
+  // round-1 review (the strip read as a clipped edge): a deliberate 10 px
+  // chapter rail 8 px above the frame edge, with a visible track
+  const y = H - 18;
   ctx.save();
-  ctx.fillStyle = rgba('#04150E', 0.55);
-  roundRect(ctx, 0, y, W, 8, 0);
+  ctx.fillStyle = rgba('#04150E', 0.38);
+  roundRect(ctx, 0, y, W, 10, 5);
   ctx.fill();
   // WR: the champagne progress rail with an emerald active head
   ctx.fillStyle = PALETTE.gold;                 // champagne progress
-  roundRect(ctx, 0, y, W * clamp01(progress), 8, 0);
+  roundRect(ctx, 0, y, W * clamp01(progress), 10, 5);
   ctx.fill();
   ctx.fillStyle = PALETTE.upVivid;
-  roundRect(ctx, Math.max(0, W * clamp01(progress) - 26), y, 26, 8, 0);
+  roundRect(ctx, Math.max(0, W * clamp01(progress) - 26), y, 26, 10, 5);
   ctx.fill();
   for (const f of chapterFracs) {
     ctx.fillStyle = rgba('#F2ECDD', 0.9);
     ctx.beginPath();
-    ctx.arc(f * W, y + 4, 3.4, 0, Math.PI * 2);
+    ctx.arc(f * W, y + 5, 4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

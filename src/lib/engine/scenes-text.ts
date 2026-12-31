@@ -455,7 +455,7 @@ export function bigTextScene(g: SceneCtx): void {
     const skm = /^c(\d)/.exec(sk);
     const fullCh = skm ? Number(skm[1]) : 0;
     const lit = fullCh === 2 ? 0 : fullCh === 3 ? 1 : fullCh === 4 ? 2 : fullCh === 5 || fullCh === 6 ? 3 : -1;
-    const chipW = 360, chipH = 56, gap = 40;
+    const chipW = 376, chipH = 56, gap = 30; // round-1 review: 24px more air inside the longest chip
     const x0 = (W - (4 * chipW + 3 * gap)) / 2;
     // B6 FIX (market review — the four-layer rail rides into the watermark
     // band during pushes: “01 JURISDICTION tab drifts under the logo”): the
@@ -1316,8 +1316,9 @@ export function quoteCardScene(g: SceneCtx): void {
   // text stays the lit subject.
   {
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 1.05);
-    vg.addColorStop(0, 'rgba(6,11,21,0)');
-    vg.addColorStop(1, 'rgba(6,11,21,0.58)');
+    // round-1 review (near-black olive room): the vignette deepens GREEN
+    vg.addColorStop(0, 'rgba(4,21,14,0)');
+    vg.addColorStop(1, 'rgba(4,21,14,0.46)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
   }
@@ -1538,7 +1539,9 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const kS = H * 0.36;
-      const kx = W * 0.795, ky = H * 0.58;
+      // round-1 review: the mark sits at the far LEFT of the quote block
+      // (behind its own pull-quote bar), never behind the presenter
+      const kx = W * 0.09, ky = H * 0.58;
       ctx.beginPath();
       ctx.moveTo(kx - kS * 0.40, ky - kS);
       ctx.lineTo(kx - kS * 0.40, ky + kS);
@@ -2148,7 +2151,9 @@ export function commentPromptScene(g: SceneCtx): void {
   // scale. The target retargets to the question block's NEAR half (the
   // right-hand band closest to the host): the fingertip lands on content
   // ~250px away, inside the frame's own reach law.
-  drawStickmanV2(ctx, W * 0.90, H * 0.635, 1.1, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.52, y: H * 0.30, w: W * 0.34, h: H * 0.22, hand: 'point' } }, 36);
+  // round-1 review: the datum is the headline's OWN box (its right end, at the
+  // first line's height) — the fingertip lands on the text, not beside it
+  drawStickmanV2(ctx, W * 0.925, H * 0.635, 1.1, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.40, y: H * 0.26, w: W * 0.455, h: H * 0.14, hand: 'point' } }, 36);
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
@@ -2412,7 +2417,9 @@ export function endScreenScene(g: SceneCtx): void {
   // VFX-ROUND-4: parallax kept (he rides the mid plane with the card so
   // the two halves drift together), but NO contact point — look flips to
   // +0.5 (he faces the card, which is now to his right).
-  drawStickmanV2(ctx, W * 0.26, H * 0.655, 1.45, t, { pose, alpha: clamp01((t - 800) / 600), look: 0.5, parallax: true, parallaxAmt: 0.45 }, 37);
+  // round-1 review: the presenter's hand lands ON the NEXT WEEK card's left
+  // edge (the contact law) instead of pointing 350 px short of it
+  drawStickmanV2(ctx, W * 0.40, H * 0.655, 1.45, t, { pose, alpha: clamp01((t - 800) / 600), look: 0.5, parallax: true, parallaxAmt: 0.45, pointAt: { x: W * 0.53, y: H * 0.32, w: W * 0.31, h: H * 0.35 } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially

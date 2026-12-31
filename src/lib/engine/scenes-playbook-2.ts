@@ -285,6 +285,31 @@ export function libertyScene(g: SceneCtx): void {
     registerRect('liberty:pivot', W * 0.43, my - 90, W * 0.13, 180);
     sparkles(ctx, W * 0.5, my - 60, t, g.stageT - 60, { count: 6, radius: 70 });
   }
+  // 2025 card — in the beat before the reveal the slot shows its FRAME (dashed,
+  // label only) so the pivot arrow lands on a target, never on bare wall
+  if (!s.now && !s.wnba) {
+    const fa = clamp01((g.stageT - 1000) / 550);
+    if (fa > 0) {
+      ctx.save();
+      ctx.globalAlpha = fa * 0.9;
+      ctx.setLineDash([14, 10]);
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, W * 0.58, py, W * 0.36, ph, 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      setFont(ctx, 28, 700, FONT_UI);
+      ctx.fillStyle = rgba(PALETTE.goldInk, 0.95);
+      ctx.textAlign = 'left';
+      ctx.fillText('2025 — THE MARK', W * 0.58 + 36, py + 56);
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.fillStyle = rgba(PALETTE.ink, 0.75);
+      const rows = wrapText(ctx, 'The same franchise, repriced by a signature on a distribution deal.', W * 0.36 - 72, 25, 600);
+      rows.forEach((r, i) => ctx.fillText(r, W * 0.58 + 36, py + 100 + i * 34));
+      ctx.restore();
+      registerRect('liberty:2025frame', W * 0.58, py, W * 0.36, ph);
+    }
+  }
   // 2025 card
   if (s.now || s.wnba) {
     const a2 = clamp01((g.stageT - 1400) / 700);
@@ -351,7 +376,7 @@ export function libertyScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  pbSideHost(g, W * 0.955, { gesture: 'present', faceDir: 'left', walk: true, seed: 73, rig: 1.3 });
+  pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, seed: 73, rig: 1.3 });
   sourceTag(ctx, W, 'Liberty sale reports 2019 · 2025 minority mark · WNBA media deal (E29, E30, E31)', H - 54, clamp01((t - 800) / 400));
 }
 
@@ -452,7 +477,7 @@ export function womensScene(g: SceneCtx): void {
     }
   } else {
     // the club cards
-    const px = W * 0.055, py = H * 0.16, pw = W * 0.62, ph = H * 0.545;
+    const px = W * 0.055, py = H * 0.16, pw = W * 0.60, ph = H * 0.545;
     const inner = pbPanel(ctx, px, py, pw, ph, 'Where control is still for sale', t, { landT: t - g.stageT, kicker: 'Since 2024 — NWSL permits 100%', tone: 'up' });
     const clubs = [
       { n: 'BAY FC', d: 'Sixth Street · $125M launch' },
@@ -496,12 +521,12 @@ export function womensScene(g: SceneCtx): void {
     if (ga > 0) {
       ctx.save();
       ctx.globalAlpha = ga;
-      pbStat(ctx, W * 0.72, H * 0.3, W * 0.24, '$2.35B', 'global revenue, women\u2019s elite sport · 2025', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 58 });
-      pbStat(ctx, W * 0.72, H * 0.58, W * 0.24, '$250M', 'Ariel Investments fund for women\u2019s sports', t, { landT: t - g.stageT + 550, tone: 'up', bigSize: 58 });
+      pbStat(ctx, W * 0.685, H * 0.3, W * 0.17, '$2.35B', 'global revenue, women\u2019s elite sport · 2025', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 58 });
+      pbStat(ctx, W * 0.685, H * 0.58, W * 0.17, '$250M', 'Ariel Investments fund for women\u2019s sports', t, { landT: t - g.stageT + 550, tone: 'up', bigSize: 58 });
       ctx.restore();
     }
   }
-  pbSideHost(g, W * 0.9, { gesture: 'present', faceDir: 'left', walk: true, seed: 79 });
+  pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, seed: 79 });
   sourceTag(ctx, W, 'NWSL/WNBA ownership disclosures · Sixth Street · Carlyle · Monarch · Ariel (E09, E32, E33, E53)', H - 54, clamp01((t - 800) / 400));
 }
 
@@ -790,6 +815,26 @@ export function diamondScene(g: SceneCtx): void {
     }
     ctx.stroke();
     ctx.restore();
+    // the axes (report S2 — units and baselines): years along x, the fee
+    // baseline along y; the cliff tick lands on March 2023
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.grid, 0.8);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(bx - 6, by + bh * 0.98);
+    ctx.lineTo(bx + bw, by + bh * 0.98);
+    ctx.stroke();
+    setFont(ctx, 22, 600, FONT_UI);
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ([['2016', 0.0], ['2019', 0.31], ['MAR 2023', cliffU], ['2025', 1]] as Array<[string, number]>).forEach(([lab, u]) => {
+      ctx.fillText(lab, bx + bw * Number(u) + (Number(u) === 1 ? -30 : Number(u) === 0 ? 30 : 0), by + bh * 0.98 + 10);
+    });
+    ctx.textAlign = 'left';
+    ctx.fillText('$0', bx + 8, by + bh * 0.98 - 32);
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
     // the labels
     setFont(ctx, 26, 600, FONT_UI);
     ctx.textAlign = 'left';
@@ -804,21 +849,36 @@ export function diamondScene(g: SceneCtx): void {
       // F-01 (December 2026 review): the chapter label sat INSIDE the docket
       // card's lower band, on top of its own text — it moves to the card's
       // top edge, where a label belongs
-      ctx.fillText('MARCH 2023 — CHAPTER 11', bx + bw * cliffU, by + bh * 0.55 - 16);
+      // round-1 review: the label sits right-aligned ABOVE the line at the cliff
+      // point; the docket card sits in the lower-left, under the flat line,
+      // where the descending line never runs
+      ctx.textAlign = 'right';
+      ctx.fillText('MARCH 2023 — CHAPTER 11', bx + bw * cliffU + 10, by + bh * 0.3 - 56);
+      // a tick from the label down to the cliff point
+      ctx.strokeStyle = rgba(PALETTE.downVivid, 0.8);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(bx + bw * cliffU, by + bh * 0.3 - 46);
+      ctx.lineTo(bx + bw * cliffU, by + bh * 0.98);
+      ctx.stroke();
+      ctx.setLineDash([]);
       // the docket card
+      const dcW = bw * 0.50, dcH = bh * 0.40, dcX = bx, dcY = by + bh * 0.52;
       ctx.fillStyle = rgba(PALETTE.down, 0.16);
-      roundRect(ctx, bx + bw * cliffU - 10, by + bh * 0.55, bw * (1 - cliffU) + 10, bh * 0.38, 12);
+      roundRect(ctx, dcX, dcY, dcW, dcH, 12);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.down, 0.7);
       ctx.lineWidth = 1.6;
-      roundRect(ctx, bx + bw * cliffU - 10, by + bh * 0.55, bw * (1 - cliffU) + 10, bh * 0.38, 12);
+      roundRect(ctx, dcX, dcY, dcW, dcH, 12);
       ctx.stroke();
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.ink, 0.88);
-      const rows = wrapText(ctx, 'Unable to meet nearly $1B of upcoming rights payments. NBA, MLB and NHL teams left without a local partner.', bw * (1 - cliffU) - 40, 24, 600);
-      rows.forEach((r, ri) => ctx.fillText(r, bx + bw * cliffU + 12, by + bh * 0.55 + 34 + ri * 28));
+      ctx.textAlign = 'left';
+      const rows = wrapText(ctx, 'Unable to meet nearly $1B of upcoming rights payments. NBA, MLB and NHL teams left without a local partner.', dcW - 40, 24, 600);
+      rows.forEach((r, ri) => ctx.fillText(r, dcX + 20, dcY + 36 + ri * 28));
       ctx.restore();
-      registerRect('diamond:docket', bx + bw * cliffU, by + bh * 0.55, bw * (1 - cliffU), bh * 0.38);
+      registerRect('diamond:docket', dcX, dcY, dcW, dcH);
       declareOnScreenHeadline('In March 2023, Diamond Sports Group filed for Chapter 11.');
     }
   }
@@ -1002,8 +1062,8 @@ export function bullLedgerScene(g: SceneCtx): void {
     if (wa > 0) {
       ctx.save();
       ctx.globalAlpha = wa;
-      pbStat(ctx, px + pw + 36, H * 0.19, W * 0.21, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 44 });
-      pbStat(ctx, px + pw + 36, H * 0.40, W * 0.21, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 48 });
+      pbStat(ctx, px + pw + 36, H * 0.19, W * 0.19, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 44 });
+      pbStat(ctx, px + pw + 36, H * 0.40, W * 0.19, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 48 });
       ctx.restore();
       declareOnScreenHeadline('Every year of waiting was compounding you donated to someone else.');
     }
@@ -1038,18 +1098,36 @@ export function fiveDoorsScene(g: SceneCtx): void {
   if (headerA > 0) {
     ctx.save();
     ctx.globalAlpha = headerA;
-    setFont(ctx, 26, 700, FONT_UI);
     DOOR_COLS.forEach((c, i) => {
       const x = mx + 300 + (mw - 300) * (i / 5);
+      const pitch = (mw - 300) / 5;
+      // round-1 review: every header fits ITS column (shrink to 20px before it may touch the next)
+      // fit at ≥ 23px; a header still too wide wraps onto a second line at
+      // the space nearest its middle — no header may touch the next column
+      let hs = 26;
+      setFont(ctx, hs, 700, FONT_UI);
+      while (hs > 23 && ctx.measureText(c).width > pitch - 44) { hs -= 1; setFont(ctx, hs, 700, FONT_UI); }
+      let lines: string[] = [c];
+      if (ctx.measureText(c).width > pitch - 44) {
+        const words = c.split(' ');
+        let best = 1, bestDiff = 1e9;
+        for (let k = 1; k < words.length; k++) {
+          const d = Math.abs(words.slice(0, k).join(' ').length - words.slice(k).join(' ').length);
+          if (d < bestDiff) { bestDiff = d; best = k; }
+        }
+        lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+      }
       ctx.fillStyle = i === 4 ? rgba(PALETTE.downVivid, 0.95) : rgba(PALETTE.goldInk, 0.92);
       ctx.textAlign = 'left';
-      ctx.fillText(c, x + 8, my + 26);
+      ctx.textBaseline = 'alphabetic';
+      if (lines.length === 1) ctx.fillText(c, x + 8, my + 34);
+      else lines.forEach((ln, li) => ctx.fillText(ln, x + 8, my + 18 + li * (hs + 2)));
     });
     ctx.restore();
   }
   // rows
-  const rowY0 = my + 44;
-  const rowH = (mh - 60) / 5;
+  const rowY0 = my + 56;
+  const rowH = (mh - 72) / 5;
   DOOR_ROWS.forEach((r, ri) => {
     const ra = clamp01((g.stageT - 250 - ri * 260) / 460);
     if (ra <= 0) return;

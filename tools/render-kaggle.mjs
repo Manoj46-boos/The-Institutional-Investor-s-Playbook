@@ -704,36 +704,10 @@ try { await require(path.join(BUILD, 'stickman3d.js')).preloadLoops3d(); } catch
       process.exit(1);
     }
     const repo = arg('hf-repo');
-    const token = process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN;
-    if (!token) { console.error('[hf] HF_TOKEN not set — skipping upload'); process.exit(0); }
-    // 'user/model' → a model repo; 'datasets/user/name' → a dataset repo.
-    // Routes per the Hub API reference: create (POST /api/repos/create or
-    // /api/datasets/create) and upload (POST /api/{models|datasets}/<id>/upload/main/<path>).
-    // The token is read from the environment ONLY — never written to code.
-    const isDataset = repo.startsWith('datasets/');
-    const repoId = isDataset ? repo.slice('datasets/'.length) : repo;
-    const api = 'https://huggingface.co/api';
-    const headers = { Authorization: `Bearer ${token}` };
-    try {
-      const res = await fetch(isDataset ? `${api}/datasets/create` : `${api}/repos/create`, {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: isDataset ? 'dataset' : 'model', name: repoId.split('/')[1], organization: repoId.split('/')[0], private: false }),
-      });
-      void res; // 409 = already exists; the upload below is the real gate
-    } catch { /* exists or no permission — the upload below is the real gate */ }
-    const fileName = path.basename(OUT);
-    const form = new FormData();
-    form.append('file', new Blob([fs.readFileSync(OUT)], { type: 'video/mp4' }), fileName);
-    const up = await fetch(`${api}/${isDataset ? 'datasets' : 'models'}/${repoId}/upload/main/${encodeURIComponent(fileName)}`, {
-      method: 'POST', headers, body: form,
-    });
-    if (up.ok) {
-      const view = await fetch(`${api}/${isDataset ? 'datasets' : 'models'}/${repoId}`, { headers }).then((r) => r.json()).catch(() => null);
-      console.log(`[hf] uploaded to https://huggingface.co/${isDataset ? 'datasets/' : ''}${repoId}/blob/main/${fileName}${view && view.sha ? ' (revision ' + String(view.sha).slice(0, 7) + ')' : ''}`);
-    } else {
-      console.error(`[hf] upload failed: ${up.status} ${await up.text()}`);
-      process.exitCode = 1;
-    }
+    // the upload itself lives in tools/hf-upload.mjs (documented Hub routes,
+    // token from the environment only) so the studio and the Kaggle wrapper
+    // share ONE implementation
+    const up = spawnSync('node', [path.join(REPO, 'tools', 'hf-upload.mjs'), '--file', OUT, '--repo', repo], { stdio: 'inherit' });
+    if (up.status !== 0) { console.error('[hf] upload failed — see the message above'); process.exitCode = 1; }
   }
 })();

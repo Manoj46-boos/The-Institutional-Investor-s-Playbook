@@ -569,7 +569,8 @@ function probePipeline() {
     r.voiceNoCrash = !/ReferenceError/.test(txt);
     r.voiceLog = txt.split('\n').filter((l) => /\[voice\]|\[kaggle\]/.test(l)).slice(0, 4).join(' / ');
   } catch (e) { r.voiceLog = String(e && e.message); }
-  const src = fs.readFileSync(path.join(REPO, 'tools', 'render-kaggle.mjs'), 'utf8');
+  const rd = (f) => { try { return fs.readFileSync(path.join(REPO, 'tools', f), 'utf8'); } catch { return ''; } };
+  const src = rd('render-kaggle.mjs') + rd('hf-upload.mjs');
   r.hfRouteOk = /huggingface_hub|upload\/main|hf_upload/.test(src) && !/resolve\/main\/.*upload=true/.test(src);
   r.fullFilmDefault = !/useCut = CUT === 'first' \|\| !process\.env\.FULL_FILM/.test(src);
   return r;

@@ -204,7 +204,9 @@ export function exitLockScene(g: SceneCtx): void {
     if (fa > 0) {
       ctx.save();
       ctx.globalAlpha = fa;
-      chip(ctx, 'You leave when the league, the owner, and the drag-along agree', px2, py + ph - 74, { size: 26, tone: 'down', landT: t - g.stageT + 400 });
+      // F-03/F-01: the condition chip sits in the LEFT panel's empty lower
+      // half — clear of the Analyst's corridor at the right panel's edge
+      chip(ctx, 'You leave when the league, the owner, and the drag-along agree', px + 36, py + ph - 70, { size: 22, tone: 'down', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('You leave when the league, the owner, and the drag-along agree you leave.');
     }

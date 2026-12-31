@@ -30,7 +30,9 @@ const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const sdMod = require(path.join(BUILD, 'script-data.js'));
 // the swap FIRST: manifest, timeline and drawFrame all read the CUT (the
 // swap mutates the module property buildTimeline reads at call time).
-sdMod.SCRIPT = sdMod.FIRST_UPLOAD_CUT ?? sdMod.SCRIPT;
+// December 2026 review (U-07): the shipped render is the FULL film again —
+// the gate judges the full script, at this film's own registers.
+// sdMod.SCRIPT = sdMod.FIRST_UPLOAD_CUT ?? sdMod.SCRIPT;
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { keyCiFor } = require(new URL('./manifest-common.cjs', import.meta.url).pathname);
@@ -58,9 +60,13 @@ const SAMPLE = [
   // cut-anchored sample: the hook, the hero close-up, the two statCards
   // families, the bigText slam, the LTV walker, the quote card, the
   // product layers and the exposure map — every register the film ships.
-  ['coldopen-shock', 2900], ['hero-closeup', 74200], ['card-land', 24000],
-  ['statcards-c6', 520000], ['bigtext-slam', 325000], ['gauge-walker', 370000],
-  ['quote-card', 165000], ['product-layers', 220000], ['exposure-map', 455000],
+  // anchored to THIS film's beats (tools/qa-rubric.mjs uses the same clock):
+  // the cold-open numbers, the admission slam, the clause highlight, the
+  // deal-wave curves, the keys scene, the yearbook, the Samson quote, the
+  // fund stat cards and the c7-turn hero close-up
+  ['coldopen-shock', 2900], ['hero-closeup', 1770000], ['card-land', 24000],
+  ['statcards-c6', 860000], ['bigtext-slam', 42000], ['gauge-walker', 120000],
+  ['quote-card', 715000], ['product-layers', 250000], ['exposure-map', 400000],
 ];
 
 function luma(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }

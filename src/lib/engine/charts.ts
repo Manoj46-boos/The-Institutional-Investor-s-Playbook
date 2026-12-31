@@ -1971,7 +1971,11 @@ export function sourceTag(
   // the citation register: 46px at weight 600 (heavier strokes survive the
   // downsample) — the smallest type in the film stays its most legible
   // footnote.
-  setFont(ctx, 46, 600);
+  let srcSize = 46;
+  setFont(ctx, srcSize, 600);
+  while (srcSize > 30 && ctx.measureText(`Source: ${source}`).width > W * 0.90) {
+    srcSize -= 2; setFont(ctx, srcSize, 600);
+  }
   // B20 FIX (VISUAL MARKET REVIEW - SOURCE TAG CONTRAST): inkFaint on cream
   // measured ~4.3:1 - below the AA floor for the line that carries the
   // film's credibility, and illegible on the darker floor bands. The tag
@@ -1985,7 +1989,8 @@ export function sourceTag(
   const txt = `Source: ${source}`;
   const tw = ctx.measureText(txt).width;
   ctx.fillStyle = rgba(PALETTE.card, 0.96);
-  roundRect(ctx, W - 130 - tw - 14, y - 31, tw + 42, 48, 10);
+  const plateX = Math.max(16, W - 130 - tw - 14);
+  roundRect(ctx, plateX, y - 31, tw + 42, 48, 10);
   ctx.fill();
   ctx.fillStyle = PALETTE.ink;
   ctx.fillText(txt, W - 110, y);

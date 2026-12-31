@@ -4290,6 +4290,11 @@ export function statCardsScene(g: SceneCtx): void {
     if (chipAlpha <= 0.02) return;
     const cx2 = preRs ? 200 + i * (ROW_HW / 2 + 20) : COL_X;
     const chipW = preRs ? ROW_HW / 2 - 40 : COL_W;
+    // F-06 (December 2026 review — LABELS NEVER UNDER THE HERO): in the
+    // left column the chip STACKS — numeral above, label below — inside a
+    // taller plate, so the label never runs past the pill under the hero
+    // card. (The side-by-side pill needed ~340px; the column has 260.)
+    const chipH = preRs ? 84 : 142;
     // VFX-ROUND-4 / F-12 (THE BADGES OWN THEIR OWN BAND): the row rode at
     // hy0+hh-8 — its top 8px INSIDE the hero plate, the read the
     // round-4 panel caught ('badges straddling the hero card's bottom
@@ -4301,7 +4306,7 @@ export function statCardsScene(g: SceneCtx): void {
       : hy0 + 44 + i * COL_GAP + (1 - fadeK) * 24;
     ctx.save();
     ctx.globalAlpha = chipAlpha;
-    registerRect(`statCards:chip${i}`, cx2, cy2, chipW, 78);
+    registerRect(`statCards:chip${i}`, cx2, cy2, chipW, chipH - 6);
     // BUG-B companion: the chip row answers the VOICE — each sentence
     // onset re-punches the chips 5% (the same sentPop clock the hero
     // numeral rides), so the hold's lower band never sits still either.
@@ -4323,17 +4328,17 @@ export function statCardsScene(g: SceneCtx): void {
     // rect in all three.
     if (valuePlane === 'card') {
       ctx.fillStyle = PALETTE.white;
-      roundRect(ctx, cx2, cy2, chipW - 20, 84, 42);
+      roundRect(ctx, cx2, cy2, chipW - 20, chipH, 42);
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(ct.main, 0.5);
-      roundRect(ctx, cx2, cy2, chipW - 20, 84, 42);
+      roundRect(ctx, cx2, cy2, chipW - 20, chipH, 42);
       ctx.stroke();
     } else if (valuePlane === 'room') {
       // the room slab, one register down (theme.toneRoom's mix) and sharp —
       // unmistakably NOT a pill
       ctx.fillStyle = roomFill(String(c.tone || 'up'));
-      roundRect(ctx, cx2, cy2, chipW - 20, 84, 3);
+      roundRect(ctx, cx2, cy2, chipW - 20, chipH, 3);
       ctx.fill();
       // 100-JUDGE VISUAL AUDIT (Fix 2 — THE GHOST CHIP): the bare room slab
       // on the toned plate measured near-invisible, so the demoted numeral
@@ -4341,7 +4346,7 @@ export function statCardsScene(g: SceneCtx): void {
       // rule anchor the chip: a deliberate entry, not a stray number.
       ctx.lineWidth = 2;
       ctx.strokeStyle = rgba(PALETTE.ink, 0.28);
-      roundRect(ctx, cx2, cy2, chipW - 20, 84, 3);
+      roundRect(ctx, cx2, cy2, chipW - 20, chipH, 3);
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       roundRect(ctx, cx2 + 30, cy2 + 16, 44 * easeOutCubic(cp2), 5, 2.5);
@@ -4404,7 +4409,8 @@ export function statCardsScene(g: SceneCtx): void {
     let lSize = 34;
     setFont(ctx, lSize, 600);
     const short0 = String(c.label ?? '').split(' · ')[0];
-    const maxLW2 = Math.max(120, chipW - 84 - (34 + bw + 22)); // F-12: chip-relative wrap width
+    const below = !preRs;
+    const maxLW2 = below ? chipW - 60 : Math.max(120, chipW - 84 - (34 + bw + 22)); // F-12: chip-relative wrap width
     let glAll = wrapText(ctx, short0, maxLW2, lSize, 600);
     // U7 (market review S6): the demoted labels join the 30px tier (was 28)
     // — the SIPC “of which, cash” line reads at the feed like every other
@@ -4419,10 +4425,11 @@ export function statCardsScene(g: SceneCtx): void {
     // RENDER-GATE ITERATION: the label's registered rect tightens to the
     // DRAWN rows (the flat 64px rect over-claimed 20px of empty plate air
     // under the widest captions).
-    registerTextContrast(`statCards:chipLabel${i}`, cx2 + 34 + bw + 22, cy2 + 14 + (gl.length > 1 ? 0 : 14), Math.min(maxLW2, 460), gl.length * 30 + 14, labelFg, labelBg);
-    const baseY = gl.length > 1 ? cy2 + 40 : cy2 + 54;
+    const labX = below ? cx2 + 34 : cx2 + 34 + bw + 22;
+    const baseY = below ? cy2 + 90 + (gl.length > 1 ? 0 : 14) : (gl.length > 1 ? cy2 + 40 : cy2 + 54);
+    registerTextContrast(`statCards:chipLabel${i}`, labX, baseY - 26, Math.min(maxLW2, 460), gl.length * 30 + 14, labelFg, labelBg);
     gl.forEach((ln, li) => {
-      ctx.fillText(ln, cx2 + 34 + bw + 22, baseY + li * 30);
+      ctx.fillText(ln, labX, baseY + li * 30);
     });
     ctx.restore();
   });

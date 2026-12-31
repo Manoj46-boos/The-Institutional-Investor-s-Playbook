@@ -8,7 +8,9 @@
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hash01 , hashStr } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 import { wrapText } from './charts';
-import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, dofPass, chapterAccent, drawK3D, entranceOffset, impactRing } from './effects'; // F-BG-2: fgBokeh import removed with the dead function; U11: impactRing for the 30/60/90% re-hooks
+import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, dofPass, chapterAccent, drawK3D, entranceOffset, impactRing } from './effects';
+import { subjectLedger } from './stickman3d';
+import { drawNarrationTags } from './narration'; // F-BG-2: fgBokeh import removed with the dead function; U11: impactRing for the 30/60/90% re-hooks
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
@@ -360,6 +362,35 @@ const HERO_MOVES: Record<number, { scene: string; move: 'pullback' | 'push' | 't
  * envelope (content drifts up 30px and dissolves through light in the last
  * 420ms of every group — scenes used to cut off mid-life).
  */
+/** a facade over the 2D context that records every fillText string of the
+ *  scene draw (for the narration tags' dedup law). Methods are bound once. */
+function recordingContext(base: CanvasRenderingContext2D, seen: Set<string>, seenBig?: Set<string>): CanvasRenderingContext2D {
+  const bound = new Map<string | symbol, unknown>();
+  return new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'fillText') {
+        const orig = Reflect.get(target, prop, target) as CanvasRenderingContext2D['fillText'];
+        return (text: string, x: number, y: number, maxWidth?: number) => {
+          seen.add(String(text));
+          if (seenBig) {
+            // headline-class type only (≥ 40px): the key-phrase tags dedup
+            // against headlines, never against small chart labels
+            const m = /(\d+(?:\.\d+)?)px/.exec(target.font);
+            if (m && parseFloat(m[1]) >= 40) seenBig.add(String(text).toUpperCase());
+          }
+          return orig.call(target, text, x, y, maxWidth);
+        };
+      }
+      if (bound.has(prop)) return bound.get(prop);
+      const v = Reflect.get(target, prop, target);
+      const out = typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      bound.set(prop, out);
+      return out;
+    },
+    set(target, prop, value) { return Reflect.set(target, prop, value, target); },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
 function cameraV2(
   ctx: CanvasRenderingContext2D,
   gt: number,
@@ -808,6 +839,8 @@ function cameraV2(
   camState.dx = camX * camScale;
   camState.dy = camY * camScale;
   camState.scale = camScale;
+  camState.contact = null; // per-frame: the rig renderers publish the hand's landing
+  subjectLedger.v3 = 0; subjectLedger.v2 = 0; // per-frame subject ledger (QA)
   // guardCamState carries the PRE-REACTION camera for the collision guard:
   // the reaction push is a 1.2s emotional BEAT — the same transient class
   // as the cut punch (scalePunch), which the guard already exempts by
@@ -819,6 +852,17 @@ function cameraV2(
   guardCamState.dx = rP > 0 ? prX : camX;
   guardCamState.dy = rP > 0 ? prY : camY;
   guardCamState.scale = rP > 0 ? prS : camScale;
+  // SAFE-AREA TRUCK CLAMP (December 2026 review, F-10 — CAMERA MOVES NEVER
+  // PUSH LABELS OFF-FRAME): a truck may carry the frame only as far as the
+  // design safe area (x 125…1795 survives a 1.15 push; 64…1856 a 1.07 one).
+  // The push itself is untouched; only the lateral travel is bounded.
+  // F-10: the push itself is capped at 1.12 — the scale at which the design
+  // safe area (x 104…1816) still fills the frame. Close-ups keep their
+  // veil and DOF; no label is ever cropped by a camera move again.
+  camScale = Math.min(camScale, 1.12);
+  const truckRoom = Math.max(0, 960 - 835 * camScale);
+  camX = Math.max(-truckRoom, Math.min(truckRoom, camX));
+  camState.dx = camX * camScale;
   ctx.translate(960 + camX, 540 + camY);
   ctx.scale(camScale, camScale);
   ctx.translate(-960, -540);
@@ -846,7 +890,7 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
   if (style === 0) {
     // settle — a deep-navy veil thins out while the content settles down
     ctx.globalAlpha = 0.42 * fade;
-    ctx.fillStyle = '#0B1526';
+    ctx.fillStyle = '#06170F'; // F-19-class: the veil is the wall's own deep green, never the previous film's navy
     ctx.fillRect(0, 0, W, H);
   } else if (style === 1) {
     // iris — a soft navy ring retreats to the edges, opening the frame
@@ -861,7 +905,7 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
     // wipe — a midnight slab slides off right, revealing the scene behind it
     const x = easeOutCubic(p) * W;
     ctx.globalAlpha = 0.5 * fade + 0.14;
-    ctx.fillStyle = '#0B1526';
+    ctx.fillStyle = '#06170F'; // F-19-class: the veil is the wall's own deep green, never the previous film's navy
     ctx.fillRect(x, 0, W - x, H);
   } else {
     // R-sweep — the brand's own sweep opens the chapter.
@@ -872,7 +916,7 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
     // and the residual veil thins with it.
     kWipe(ctx, W, H, gt, 300);
     ctx.globalAlpha = 0.24 * fade;
-    ctx.fillStyle = '#0B1526';
+    ctx.fillStyle = '#06170F'; // F-19-class: the veil is the wall's own deep green, never the previous film's navy
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
@@ -946,6 +990,12 @@ export function drawFrame(
   resetHeadlineDedup();
 
   const beat = beatAt(tl, t);
+  // the narration tags dedup against what the scene paints this frame:
+  // every fillText string the SCENE draws is collected (a recording facade
+  // handed to the scene drawers — the real context is never mutated)
+  const seenText = new Set<string>();
+  const seenBig = new Set<string>();
+  let tagsDrawn = 0;
   const group = groupAt(tl, t);
   if (!beat || !group) {
     // UP-3b: close BOTH saves (frame + design wrapper), repaint the empty
@@ -1088,7 +1138,7 @@ export function drawFrame(
   }
   const stageT0 = t - tl.beats[stageStartIdx].startMs;
   const g: SceneCtx = {
-    ctx,
+    ctx: recordingContext(ctx, seenText, seenBig),
     W,
     H,
     beatT: bt,
@@ -1637,7 +1687,7 @@ export function drawFrame(
     if (white > 0.004) {
       ctx.save();
       ctx.globalAlpha = white;
-      ctx.fillStyle = '#0B1526'; // WR: the midnight breath — never stark white
+      ctx.fillStyle = '#06170F'; // F-19-class: the veil is the wall's own deep green, never the previous film's navy // WR: the midnight breath — never stark white
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
@@ -1754,6 +1804,21 @@ export function drawFrame(
     // same band productLayers' ONE BALANCE chip entered. The six-word window
     // carries its sentences like every other member's.
     || beat.beat.scene.type === 'barsCompare';
+  // ── NARRATION TAGS (December 2026 review — SPOKEN NUMBERS + RETENTION
+  // PACING). Every number the voice speaks lands as a tag in the caption-
+  // clearance band the scenes keep clear, unless the scene already shows
+  // it; every sentence lands its key phrase on the band's left. One content
+  // event per thought — the frame changes when the voice changes thought.
+  // the token must stand alone: not glued to a digit, a letter or a decimal
+  // point ("E10" in a source reference is not the number ten)
+  const boundary = (needle: string): RegExp => new RegExp(`(^|[^A-Za-z\\d.])${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+  tagsDrawn = drawNarrationTags(ctx, W, H, beat, t,
+    // a NUMBER counts as on screen when any string carries it as a whole
+    // token ("10" is not "inside" 100% or 2018) — the QA rubric's boundary law
+    (n) => { const re = boundary(n); for (const v of seenText) if (re.test(v)) return true; return false; },
+    isOneRowScene ? 902 : 836,
+    // a KEY PHRASE counts as on screen only when a headline carries it
+    (p) => { for (const v of seenBig) if (v.includes(p)) return true; return false; });
   drawCaptions(ctx, W, H, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,

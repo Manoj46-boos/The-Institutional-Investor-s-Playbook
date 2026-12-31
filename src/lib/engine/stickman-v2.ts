@@ -27,6 +27,7 @@
 import { PALETTE, rgba, roundRect, hexLerp } from './theme';
 import { clamp, clamp01, hash01, easeOutCubic, easeInOutSine } from './easing';
 import { registerRect } from './collision';
+import { analystRoute3d, subjectLedger } from './stickman3d';
 import { camState, drawK } from './effects';
 import { AMP, INK, INK_WORKING } from './perception';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): subject
@@ -1561,6 +1562,8 @@ export function drawStickmanV2(
      * contact-dust motes at each foot-plant (P2-5). Pure function of t at
      * the call site (walkIn returns it) — scrub-safe. */
     walkPhase?: number;
+    /** opt-out from the 3D Analyst routing (tests / style-frame tools) */
+    rig2d?: boolean;
     /** PANEL-12 / P2-1 (report §14.1): foreground parallax. When true the
      * figure rides a second transform moving at 1.25× the camera's dx/dy —
      * the presenter slides against his stage on every push/truck, which is
@@ -1789,6 +1792,14 @@ export function drawStickmanV2(
     cx += camState.dx * pAmt;
     groundY += camState.dy * pAmt;
   }
+  // ── ONE CHARACTER (December 2026 review — THE SIGNATURE 3D CHARACTER):
+  // every figure in the film is the Analyst. When the loop bank is loaded
+  // this renderer composites the rigged 3D character at the scene's own
+  // stage position, scale and datum, registers the same guard bands, and
+  // returns. Without the assets the rig below draws exactly as before —
+  // the film never renders without a subject.
+  if (!r.rig2d && analystRoute3d(ctx as never, cx, groundY, scale, t, r as never)) return;
+  subjectLedger.v2++;
   // ── P2 (100-judge audit §13 — KILL THE RUBBER ARM) ──────────────────────
   // When a scene asks the near hand for a target beyond the figure's natural
   // arm span, the old solve straightened the arm toward it (the rubber read
@@ -2876,6 +2887,13 @@ export function drawStickmanV2(
     const hLy = shY2 + Math.cos(pose.rAU * D2R) * U_ARM + Math.cos(pose.rAL * D2R) * L_ARM;
     const hsx = cx + flipS * hLx * scale;
     const hsy = groundY + hLy * scale;
+    // the 2D rig publishes its landing too, so the contact check measures
+    // whichever renderer owns the frame (the tip sits ~1.48 glyph radii
+    // past the wrist on the approach axis)
+    const tipReach = handMode === 'point' ? Math.max(19, 20 / Math.max(0.5, scale)) * 1.48 : 0;
+    const ax = tLx2 - shX2, ay = tLy2 - shY2, al = Math.hypot(ax, ay) || 1;
+    const tipX = hsx + flipS * (ax / al) * tipReach * scale, tipY = hsy + (ay / al) * tipReach * scale;
+    camState.contact = { x: tipX, y: tipY, tx: r.contact.x, ty: r.contact.y, dist: Math.hypot(tipX - r.contact.x, tipY - r.contact.y), hand: handRaw, loop: 'rig2d' };
     registerRect(
       `contact@${Math.round(hsx)},${Math.round(hsy)}`,
       hsx - 30 * scale, hsy - 30 * scale, 60 * scale, 60 * scale,

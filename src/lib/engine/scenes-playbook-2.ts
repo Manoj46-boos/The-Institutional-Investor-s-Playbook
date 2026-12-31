@@ -79,9 +79,9 @@ export function clocksScene(g: SceneCtx): void {
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · The clocks', t);
   const cy = H * 0.42, r = Math.min(H * 0.155, 150);
-  analogClock(ctx, W * 0.22, cy, r, 'THE FUND', 'lives 5–7 years', 6, t, g.stageT, 'gold');
-  analogClock(ctx, W * 0.5, cy, r, 'THE NFL HOLD', '6-year minimum', 6, t, g.stageT + 260, 'up');
-  analogClock(ctx, W * 0.78, cy, r, 'MEDIA DEALS', 'run 7–10 years', 8.5, t, g.stageT + 520, 'down');
+  analogClock(ctx, W * 0.22, cy, r, 'THE FUND', 'lives 5–7 years', 6, t, t - g.stageT, 'gold');
+  analogClock(ctx, W * 0.5, cy, r, 'THE NFL HOLD', '6-year minimum', 6, t, t - g.stageT + 260, 'up');
+  analogClock(ctx, W * 0.78, cy, r, 'MEDIA DEALS', 'run 7–10 years', 8.5, t, t - g.stageT + 520, 'down');
   const sa = clamp01((g.stageT - 1300) / 500);
   if (sa > 0) {
     ctx.save();
@@ -100,9 +100,10 @@ export function clocksScene(g: SceneCtx): void {
       ctx.globalAlpha = ea;
       // the ∞ badges over the clocks that never end
       [[W * 0.22, 'EVERGREEN'], [W * 0.78, 'PERMANENT']].forEach(([bx, label], i) => {
-        chip(ctx, String(label), Number(bx) - 90, H * 0.12 + i * 0, { size: 26, tone: 'gold', landT: t - 300 - i * 150 });
+        chip(ctx, String(label), Number(bx) - 90, cy - r - 56, { size: 26, tone: 'gold', landT: t - g.stageT + 300 - i * 150 });
       });
-      chip(ctx, 'KKR: the fund\u2019s duration aligned with the asset\u2019s', W * 0.36, H * 0.84, { size: 27, tone: 'up', landT: t - 500 });
+      // F-08-class: the chip rides above the caption row and clear of the Analyst's feet
+      chip(ctx, 'KKR: the fund\u2019s duration aligned with the asset\u2019s', W * 0.34, H * 0.755, { size: 27, tone: 'up', landT: t - g.stageT + 500 });
       ctx.restore();
     }
   }
@@ -111,7 +112,7 @@ export function clocksScene(g: SceneCtx): void {
     if (qa > 0) {
       ctx.save();
       ctx.globalAlpha = qa;
-      pbStat(ctx, W * 0.18, H * 0.78, W * 0.64, '\u201cNO END DATE\u201d', 'a feature for the manager — a question for you', t, { landT: t - 300, tone: 'down', bigSize: 60 });
+      pbStat(ctx, W * 0.18, H * 0.78, W * 0.64, '\u201cNO END DATE\u201d', 'a feature for the manager — a question for you', t, { landT: t - g.stageT + 300, tone: 'down', bigSize: 60 });
       ctx.restore();
       declareOnScreenHeadline('No end date is a feature for the manager and a question for you.');
     }
@@ -127,7 +128,7 @@ export function exitLockScene(g: SceneCtx): void {
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · The exit', t);
   const px = W * 0.06, py = H * 0.16, pw = W * 0.42, ph = H * 0.545;
-  const inner = pbPanel(ctx, px, py, pw, ph, 'The sports exit', t, { landT: g.stageT, kicker: 'No established secondary market', tone: 'down' });
+  const inner = pbPanel(ctx, px, py, pw, ph, 'The sports exit', t, { landT: t - g.stageT, kicker: 'No established secondary market', tone: 'down' });
   // the lock — the club crest gate: a door with three approval plates
   const la = clamp01((g.stageT - 400) / 800);
   if (la > 0) {
@@ -176,7 +177,7 @@ export function exitLockScene(g: SceneCtx): void {
   if (s.vc) {
     // the pressure-valve comparison: VC secondaries 71% vs sports 0%
     const px2 = W * 0.54, py2 = H * 0.16, pw2 = W * 0.4, ph2 = H * 0.545;
-    const inner2 = pbPanel(ctx, px2, py2, pw2, ph2, 'The pressure valve', t, { landT: g.stageT + 300, kicker: 'Exit dollars, 2024', tone: 'gold' });
+    const inner2 = pbPanel(ctx, px2, py2, pw2, ph2, 'The pressure valve', t, { landT: t - g.stageT + 300, kicker: 'Exit dollars, 2024', tone: 'gold' });
     const bars = [
       { label: 'Venture capital — secondaries', v: 71, tone: 'up' as const },
       { label: 'Sports — no such valve', v: 0, tone: 'down' as const },
@@ -203,7 +204,7 @@ export function exitLockScene(g: SceneCtx): void {
     if (fa > 0) {
       ctx.save();
       ctx.globalAlpha = fa;
-      chip(ctx, 'You leave when the league, the owner, and the drag-along agree', px2, py + ph - 74, { size: 26, tone: 'down', landT: t - 400 });
+      chip(ctx, 'You leave when the league, the owner, and the drag-along agree', px2, py + ph - 74, { size: 26, tone: 'down', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('You leave when the league, the owner, and the drag-along agree you leave.');
     }
@@ -212,7 +213,7 @@ export function exitLockScene(g: SceneCtx): void {
     if (na > 0) {
       ctx.save();
       ctx.globalAlpha = na;
-      pbStat(ctx, px + pw + 110, H * 0.36, W * 0.36, 'EVERY SALE', 'needs approval from the league and the commissioner', t, { landT: t - 400, tone: 'down', bigSize: 46 });
+      pbStat(ctx, px + pw + 110, H * 0.36, W * 0.36, 'EVERY SALE', 'needs approval from the league and the commissioner', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 46 });
       ctx.restore();
     }
   }
@@ -332,10 +333,10 @@ export function libertyScene(g: SceneCtx): void {
       ctx.lineWidth = 1.6;
       roundRect(ctx, bx, by, bw, bh, 16);
       ctx.stroke();
-      pbStat(ctx, bx + 36, by + bh * 0.66, bw * 0.24, '$2.2B', '11-year national media deal — Disney · Amazon · NBCUniversal', t, { landT: t - 400, tone: 'up', bigSize: 56 });
-      pbStat(ctx, bx + bw * 0.3, by + bh * 0.66, bw * 0.2, '22-YR', 'high attendance, 2024 season', t, { landT: t - 550, tone: 'up', bigSize: 46 });
-      pbStat(ctx, bx + bw * 0.52, by + bh * 0.66, bw * 0.2, '$200M+', 'league-wide valuations', t, { landT: t - 700, tone: 'gold', bigSize: 46 });
-      pbStat(ctx, bx + bw * 0.74, by + bh * 0.66, bw * 0.24, '$1B', 'projected franchise mark by 2030', t, { landT: t - 850, tone: 'gold', bigSize: 46 });
+      pbStat(ctx, bx + 36, by + bh * 0.66, bw * 0.24, '$2.2B', '11-year national media deal — Disney · Amazon · NBCUniversal', t, { landT: t - g.stageT + 400, tone: 'up', bigSize: 56 });
+      pbStat(ctx, bx + bw * 0.3, by + bh * 0.66, bw * 0.2, '22-YR', 'high attendance, 2024 season', t, { landT: t - g.stageT + 550, tone: 'up', bigSize: 46 });
+      pbStat(ctx, bx + bw * 0.52, by + bh * 0.66, bw * 0.2, '$200M+', 'league-wide valuations', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 46 });
+      pbStat(ctx, bx + bw * 0.74, by + bh * 0.66, bw * 0.24, '$1B', 'projected franchise mark by 2030', t, { landT: t - g.stageT + 850, tone: 'gold', bigSize: 46 });
       ctx.restore();
       declareOnScreenHeadline('The WNBA signed an eleven-year, 2.2 billion dollar media deal.');
     }
@@ -344,7 +345,7 @@ export function libertyScene(g: SceneCtx): void {
     if (la > 0) {
       ctx.save();
       ctx.globalAlpha = la;
-      chip(ctx, 'He had lost over one hundred million dollars on the team', W * 0.06, py + ph - 74, { size: 27, tone: 'down', landT: t - 400 });
+      chip(ctx, 'He had lost over one hundred million dollars on the team', W * 0.06, py + ph - 74, { size: 27, tone: 'down', landT: t - g.stageT + 400 });
       ctx.restore();
     }
   }
@@ -361,7 +362,7 @@ export function womensScene(g: SceneCtx): void {
   if (s.risk) {
     // 9.3% vs 50% revenue share
     const px = W * 0.06, py = H * 0.18, pw = W * 0.55, ph = H * 0.52;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Players\u2019 share of league revenue', t, { landT: g.stageT, kicker: 'The negotiation waiting to happen', tone: 'down' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Players\u2019 share of league revenue', t, { landT: t - g.stageT, kicker: 'The negotiation waiting to happen', tone: 'down' });
     const bars = [
       { label: 'WNBA', v: 9.3, tone: 'down' as const },
       { label: 'NBA', v: 50, tone: 'up' as const },
@@ -389,14 +390,14 @@ export function womensScene(g: SceneCtx): void {
     if (ga > 0) {
       ctx.save();
       ctx.globalAlpha = ga;
-      chip(ctx, 'A CBA reprices a league overnight', bx, by + bh + 30, { size: 28, tone: 'down', landT: t - 400 });
+      chip(ctx, 'A CBA reprices a league overnight', bx, by + bh + 30, { size: 28, tone: 'down', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('Nine point three percent versus fifty.');
     }
   } else if (s.supply) {
     // the product roadmap
     const px = W * 0.06, py = H * 0.18, pw = W * 0.62, ph = H * 0.52;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Even scarcity has a product roadmap', t, { landT: g.stageT, kicker: 'Expansion is revenue', tone: 'up' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Even scarcity has a product roadmap', t, { landT: t - g.stageT, kicker: 'Expansion is revenue', tone: 'up' });
     const marks = [
       { x: 0.14, label: 'NWSL · 2 new franchises', sub: 'by 2026', tone: 'up' as const },
       { x: 0.42, label: 'NWSL · second division', sub: 'weighing', tone: 'up' as const },
@@ -432,25 +433,25 @@ export function womensScene(g: SceneCtx): void {
     if (fa > 0) {
       ctx.save();
       ctx.globalAlpha = fa;
-      chip(ctx, 'Expansion fees are revenue', inner.hx, py + ph - 74, { size: 28, tone: 'gold', landT: t - 400 });
+      chip(ctx, 'Expansion fees are revenue', inner.hx, py + ph - 74, { size: 28, tone: 'gold', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('Even scarcity now has a product roadmap.');
     }
   } else if (s.star) {
     const px = W * 0.06, py = H * 0.2, pw = W * 0.5, ph = H * 0.48;
-    pbPanel(ctx, px, py, pw, ph, 'The star-risk register', t, { landT: g.stageT, kicker: 'Both sides, shown', tone: 'gold' });
+    pbPanel(ctx, px, py, pw, ph, 'The star-risk register', t, { landT: t - g.stageT, kicker: 'Both sides, shown', tone: 'gold' });
     const na = clamp01((t - 500) / 550);
     if (na > 0) {
       ctx.save();
       ctx.globalAlpha = na;
-      pbStat(ctx, px + 36, py + 160, pw - 72, 'ARRIVES WITH A STAR', 'interest that arrives with a star can leave with one', t, { landT: t - 300, tone: 'down', bigSize: 44 });
+      pbStat(ctx, px + 36, py + 160, pw - 72, 'ARRIVES WITH A STAR', 'interest that arrives with a star can leave with one', t, { landT: t - g.stageT + 300, tone: 'down', bigSize: 44 });
       ctx.restore();
       declareOnScreenHeadline('Interest that arrives with a star can leave with one.');
     }
   } else {
     // the club cards
     const px = W * 0.055, py = H * 0.16, pw = W * 0.62, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Where control is still for sale', t, { landT: g.stageT, kicker: 'Since 2024 — NWSL permits 100%', tone: 'up' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Where control is still for sale', t, { landT: t - g.stageT, kicker: 'Since 2024 — NWSL permits 100%', tone: 'up' });
     const clubs = [
       { n: 'BAY FC', d: 'Sixth Street · $125M launch' },
       { n: 'BAY COLLECTIVE', d: 'Sixth Street · multi-club platform' },
@@ -493,8 +494,8 @@ export function womensScene(g: SceneCtx): void {
     if (ga > 0) {
       ctx.save();
       ctx.globalAlpha = ga;
-      pbStat(ctx, W * 0.72, H * 0.3, W * 0.24, '$2.35B', 'global revenue, women\u2019s elite sport · 2025', t, { landT: t - 300, tone: 'gold', bigSize: 58 });
-      pbStat(ctx, W * 0.72, H * 0.58, W * 0.24, '$250M', 'Ariel Investments fund for women\u2019s sports', t, { landT: t - 550, tone: 'up', bigSize: 58 });
+      pbStat(ctx, W * 0.72, H * 0.3, W * 0.24, '$2.35B', 'global revenue, women\u2019s elite sport · 2025', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 58 });
+      pbStat(ctx, W * 0.72, H * 0.58, W * 0.24, '$250M', 'Ariel Investments fund for women\u2019s sports', t, { landT: t - g.stageT + 550, tone: 'up', bigSize: 58 });
       ctx.restore();
     }
   }
@@ -509,7 +510,7 @@ export function landScene(g: SceneCtx): void {
   pbBg(g, 'up');
   pbKicker(ctx, 'Act IV · The second edge is land', t);
   const px = W * 0.055, py = H * 0.155, pw = W * 0.58, ph = H * 0.545;
-  const inner = pbPanel(ctx, px, py, pw, ph, s.pipeline ? 'The pipeline' : 'The arena and the district', t, { landT: g.stageT, kicker: 'The landlord captures the evening', tone: 'up' });
+  const inner = pbPanel(ctx, px, py, pw, ph, s.pipeline ? 'The pipeline' : 'The arena and the district', t, { landT: t - g.stageT, kicker: 'The landlord captures the evening', tone: 'up' });
   if (s.pipeline) {
     const projects = [
       { n: 'SHAD KHAN · JACKSONVILLE', d: 'Shipyards — apartments + a medical-tourism hub' },
@@ -582,8 +583,8 @@ export function landScene(g: SceneCtx): void {
       if (va > 0) {
         ctx.save();
         ctx.globalAlpha = va;
-        pbStat(ctx, inner.hx + inner.iw * 0.6, inner.hy + 100, inner.iw * 0.4, '+$636M', 'The Battery added to the Braves\u2019 value — Gabelli estimate', t, { landT: t - 400, tone: 'gold', bigSize: 62 });
-        pbStat(ctx, inner.hx + inner.iw * 0.6, inner.hy + 240, inner.iw * 0.4, '2M SQ FT', 'mixed-use district around the park', t, { landT: t - 700, tone: 'up', bigSize: 48 });
+        pbStat(ctx, inner.hx + inner.iw * 0.6, inner.hy + 100, inner.iw * 0.4, '+$636M', 'The Battery added to the Braves\u2019 value — Gabelli estimate', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 62 });
+        pbStat(ctx, inner.hx + inner.iw * 0.6, inner.hy + 240, inner.iw * 0.4, '2M SQ FT', 'mixed-use district around the park', t, { landT: t - g.stageT + 700, tone: 'up', bigSize: 48 });
         ctx.restore();
         declareOnScreenHeadline('The team is the anchor tenant. The district is the business.');
       }
@@ -611,8 +612,8 @@ export function landScene(g: SceneCtx): void {
       if (va > 0) {
         ctx.save();
         ctx.globalAlpha = va;
-        pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 90, inner.iw * 0.4, '586K SQ FT', 'Thrive City retail + two office towers, leased to Uber', t, { landT: t - 400, tone: 'gold', bigSize: 54 });
-        pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 220, inner.iw * 0.4, '$0 PUBLIC', 'how a billion-dollar arena gets built without public money', t, { landT: t - 700, tone: 'up', bigSize: 52 });
+        pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 90, inner.iw * 0.4, '586K SQ FT', 'Thrive City retail + two office towers, leased to Uber', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 54 });
+        pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 220, inner.iw * 0.4, '$0 PUBLIC', 'how a billion-dollar arena gets built without public money', t, { landT: t - g.stageT + 700, tone: 'up', bigSize: 52 });
         ctx.restore();
         declareOnScreenHeadline('Chase Center — built without public money.');
       }
@@ -631,20 +632,20 @@ export function engineScene(g: SceneCtx): void {
   if (s.scale) {
     // the $110B / £6.7B scale cards
     const px = W * 0.06, py = H * 0.18, pw = W * 0.56, ph = H * 0.52;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'The scale is worth sitting with', t, { landT: g.stageT, kicker: 'The asset underneath the asset', tone: 'down' });
-    pbStat(ctx, inner.hx, inner.hy + 110, inner.iw * 0.46, '$110B+', 'the NFL\u2019s domestic deals, across their terms', t, { landT: g.stageT + 200, tone: 'down', bigSize: 84 });
-    pbStat(ctx, inner.hx + inner.iw * 0.5, inner.hy + 110, inner.iw * 0.46, '\u00A36.7B', 'the Premier League\u2019s UK rights alone, three seasons', t, { landT: g.stageT + 500, tone: 'gold', bigSize: 84 });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'The scale is worth sitting with', t, { landT: t - g.stageT, kicker: 'The asset underneath the asset', tone: 'down' });
+    pbStat(ctx, inner.hx, inner.hy + 110, inner.iw * 0.46, '$110B+', 'the NFL\u2019s domestic deals, across their terms', t, { landT: t - g.stageT + 200, tone: 'down', bigSize: 84 });
+    pbStat(ctx, inner.hx + inner.iw * 0.5, inner.hy + 110, inner.iw * 0.46, '\u00A36.7B', 'the Premier League\u2019s UK rights alone, three seasons', t, { landT: t - g.stageT + 500, tone: 'gold', bigSize: 84 });
     const fa = clamp01((t - 1300) / 500);
     if (fa > 0) {
       ctx.save();
       ctx.globalAlpha = fa;
-      chip(ctx, 'This is the asset underneath the asset', inner.hx, inner.hy + inner.ih - 40, { size: 30, tone: 'gold', landT: t - 300 });
+      chip(ctx, 'This is the asset underneath the asset', inner.hx, inner.hy + inner.ih - 40, { size: 30, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
   } else {
     // the donut — media 40–60% of revenue
     const px = W * 0.055, py = H * 0.16, pw = W * 0.5, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Revenue anatomy of a major-league team', t, { landT: g.stageT, kicker: 'Media = 40–60%', tone: 'down' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Revenue anatomy of a major-league team', t, { landT: t - g.stageT, kicker: 'Media = 40–60%', tone: 'down' });
     const donutP = clamp01((g.stageT - 300) / 1100);
     const cx = inner.hx + inner.iw * 0.4, cy = inner.hy + inner.ih * 0.52, r = Math.min(inner.ih * 0.32, 165);
     ctx.save();
@@ -674,8 +675,8 @@ export function engineScene(g: SceneCtx): void {
     if (na > 0) {
       ctx.save();
       ctx.globalAlpha = na;
-      pbStat(ctx, px + pw + 100, H * 0.28, W * 0.34, '$281M', 'per club, per year — national media, before a single ticket', t, { landT: t - 300, tone: 'gold', bigSize: 72 });
-      pbStat(ctx, px + pw + 100, H * 0.52, W * 0.34, '$9B / YR', 'national deals through 2033', t, { landT: t - 600, tone: 'down', bigSize: 56 });
+      pbStat(ctx, px + pw + 100, H * 0.28, W * 0.34, '$281M', 'per club, per year — national media, before a single ticket', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 72 });
+      pbStat(ctx, px + pw + 100, H * 0.52, W * 0.34, '$9B / YR', 'national deals through 2033', t, { landT: t - g.stageT + 600, tone: 'down', bigSize: 56 });
       ctx.restore();
       declareOnScreenHeadline('Each club collects about 281 million dollars a year.');
     }
@@ -691,7 +692,7 @@ export function diamondScene(g: SceneCtx): void {
   pbBg(g, 'down');
   pbKicker(ctx, 'Act V · The engine runs backwards', t);
   const px = W * 0.05, py = H * 0.155, pw = W * 0.6, ph = H * 0.545;
-  const inner = pbPanel(ctx, px, py, pw, ph, 'The local half of the money', t, { landT: g.stageT, kicker: 'Diamond Sports Group', tone: 'down' });
+  const inner = pbPanel(ctx, px, py, pw, ph, 'The local half of the money', t, { landT: t - g.stageT, kicker: 'Diamond Sports Group', tone: 'down' });
   if (s.haircuts) {
     // the haircut bars
     const bars = [
@@ -722,7 +723,7 @@ export function diamondScene(g: SceneCtx): void {
     if (ca > 0) {
       ctx.save();
       ctx.globalAlpha = ca;
-      chip(ctx, 'A negotiation with a bankrupt counterparty', bx, by + bh + 26, { size: 28, tone: 'down', landT: t - 400 });
+      chip(ctx, 'A negotiation with a bankrupt counterparty', bx, by + bh + 26, { size: 28, tone: 'down', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('The \u201cguaranteed\u201d line was a negotiation with a bankrupt counterparty.');
     }
@@ -798,7 +799,10 @@ export function diamondScene(g: SceneCtx): void {
       ctx.globalAlpha = ca;
       setFont(ctx, 26, 700, FONT_UI);
       ctx.fillStyle = PALETTE.downVivid;
-      ctx.fillText('MARCH 2023 — CHAPTER 11', bx + bw * cliffU, by + bh - 10);
+      // F-01 (December 2026 review): the chapter label sat INSIDE the docket
+      // card's lower band, on top of its own text — it moves to the card's
+      // top edge, where a label belongs
+      ctx.fillText('MARCH 2023 — CHAPTER 11', bx + bw * cliffU, by + bh * 0.55 - 16);
       // the docket card
       ctx.fillStyle = rgba(PALETTE.down, 0.16);
       roundRect(ctx, bx + bw * cliffU - 10, by + bh * 0.55, bw * (1 - cliffU) + 10, bh * 0.38, 12);
@@ -810,7 +814,7 @@ export function diamondScene(g: SceneCtx): void {
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.ink, 0.88);
       const rows = wrapText(ctx, 'Unable to meet nearly $1B of upcoming rights payments. NBA, MLB and NHL teams left without a local partner.', bw * (1 - cliffU) - 40, 24, 600);
-      rows.forEach((r, ri) => ctx.fillText(r, bx + bw * cliffU + 12, by + bh * 0.55 + 40 + ri * 32));
+      rows.forEach((r, ri) => ctx.fillText(r, bx + bw * cliffU + 12, by + bh * 0.55 + 34 + ri * 28));
       ctx.restore();
       registerRect('diamond:docket', bx + bw * cliffU, by + bh * 0.55, bw * (1 - cliffU), bh * 0.38);
       declareOnScreenHeadline('In March 2023, Diamond Sports Group filed for Chapter 11.');
@@ -829,7 +833,7 @@ export function fenceScene(g: SceneCtx): void {
   if (s.sunday || s.verdict || s.appeal || s.optout) {
     // the Sunday Ticket timeline
     const px = W * 0.05, py = H * 0.16, pw = W * 0.66, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'The fence is being tested — Sunday Ticket', t, { landT: g.stageT, kicker: s.optout ? '2029 opt-outs' : '$2B/yr from YouTube', tone: 'down' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'The fence is being tested — Sunday Ticket', t, { landT: t - g.stageT, kicker: s.optout ? '2029 opt-outs' : '$2B/yr from YouTube', tone: 'down' });
     const marks = [
       { x: 0.1, label: '2023', sub: 'Class action filed', tone: 'up' as const, show: true },
       { x: 0.32, label: 'JUN 2024', sub: 'Jury: ~$4.7B damages', tone: 'up' as const, show: true },
@@ -871,14 +875,14 @@ export function fenceScene(g: SceneCtx): void {
     if (claim > 0) {
       ctx.save();
       ctx.globalAlpha = claim;
-      chip(ctx, 'Fans overcharged by a bundle they were not allowed to unbundle', inner.hx, inner.hy + inner.ih - 34, { size: 27, tone: 'gold', landT: t - 400 });
+      chip(ctx, 'Fans overcharged by a bundle they were not allowed to unbundle', inner.hx, inner.hy + inner.ih - 34, { size: 27, tone: 'gold', landT: t - g.stageT + 400 });
       ctx.restore();
       declareOnScreenHeadline('Fans were overcharged by a bundle they were not allowed to unbundle.');
     }
   } else {
     // the 1961 fence diagram
     const px = W * 0.05, py = H * 0.15, pw = W * 0.6, ph = H * 0.55;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'The pooling fence, built for 1961 television', t, { landT: g.stageT, kicker: 'Sports Broadcasting Act of 1961', tone: 'down' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'The pooling fence, built for 1961 television', t, { landT: t - g.stageT, kicker: 'Sports Broadcasting Act of 1961', tone: 'down' });
     const buildP = clamp01((g.stageT - 300) / 1000);
     const fx = inner.hx + 30, fy = inner.hy + 40, fw = inner.iw * 0.52, fh = inner.ih - 100;
     // the fence
@@ -921,7 +925,7 @@ export function fenceScene(g: SceneCtx): void {
     if (na > 0) {
       ctx.save();
       ctx.globalAlpha = na;
-      pbStat(ctx, px + pw + 90, H * 0.32, W * 0.28, '2010', 'American Needle v. NFL — a league is not a single entity', t, { landT: t - 400, tone: 'gold', bigSize: 64 });
+      pbStat(ctx, px + pw + 90, H * 0.32, W * 0.28, '2010', 'American Needle v. NFL — a league is not a single entity', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 64 });
       ctx.restore();
       declareOnScreenHeadline('Most of the money now lives outside the fence.');
     }
@@ -936,8 +940,11 @@ export function bullLedgerScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   pbBg(g, 'gold');
   pbKicker(ctx, 'Act VI · The case against sitting this out', t);
-  const px = W * 0.05, py = H * 0.15, pw = W * 0.62, ph = H * 0.55;
-  const inner = pbPanel(ctx, px, py, pw, ph, 'The bull ledger', t, { landT: g.stageT, kicker: 'Argued to win', tone: 'gold' });
+  // F-02/F-03 (December 2026 review): the panel sits inside the camera-safe
+  // area (x ≥ 110 survives the 1.12 push); the right column and the Analyst
+  // no longer share a band — the stats stack high, he stands below them.
+  const px = W * 0.06, py = H * 0.15, pw = W * 0.60, ph = H * 0.55;
+  const inner = pbPanel(ctx, px, py, pw, ph, 'The bull ledger', t, { landT: t - g.stageT, kicker: 'Argued to win', tone: 'gold' });
   const entries = [
     { l: 'SUPPLY CANNOT RESPOND — four franchises in 25 years', tone: 'gold' as const, k: 'opening' },
     { l: 'TEAMS REVERSED A NEGATIVE COST OF CARRY — structurally profitable now', tone: 'up' as const, k: 'carry' },
@@ -993,13 +1000,13 @@ export function bullLedgerScene(g: SceneCtx): void {
     if (wa > 0) {
       ctx.save();
       ctx.globalAlpha = wa;
-      pbStat(ctx, px + pw + 90, H * 0.3, W * 0.28, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - 400, tone: 'down', bigSize: 48 });
-      pbStat(ctx, px + pw + 90, H * 0.56, W * 0.28, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - 700, tone: 'gold', bigSize: 52 });
+      pbStat(ctx, px + pw + 36, H * 0.19, W * 0.21, 'WAIT FOREVER', 'if you wait for sports to look cheap', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 44 });
+      pbStat(ctx, px + pw + 36, H * 0.40, W * 0.21, '2 DECADES', 'the asset class has outrun public equities', t, { landT: t - g.stageT + 700, tone: 'gold', bigSize: 48 });
       ctx.restore();
       declareOnScreenHeadline('Every year of waiting was compounding you donated to someone else.');
     }
   }
-  pbSideHost(g, W * 0.885, { gesture: 'present', faceDir: 'left', walk: true, expression: 'serious', seed: 103 });
+  pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, expression: 'serious', seed: 103, groundY: H * 0.74, rig: 1.3 });
   sourceTag(ctx, W, 'League expansion records · Arctos cost-of-carry · 2026 media-rights record (E16, E47, E48, E10)', H - 54, clamp01((t - 800) / 400));
 }
 
@@ -1110,7 +1117,7 @@ export function fiveDoorsScene(g: SceneCtx): void {
     if (steps > 0) {
       ctx.save();
       ctx.globalAlpha = steps;
-      chip(ctx, 'Cross out every door that contains it — most families finish with one or two', mx, my + mh + 16, { size: 27, tone: 'gold', landT: t - 400 });
+      chip(ctx, 'Cross out every door that contains it — most families finish with one or two', mx, my + mh + 16, { size: 27, tone: 'gold', landT: t - g.stageT + 400 });
       ctx.restore();
     }
   }
@@ -1149,7 +1156,7 @@ export function fiveDoorsScene(g: SceneCtx): void {
         ctx.beginPath();
         ctx.ellipse(cx, cy, (mw - 300) / 10 + 6, mh * 0.4, 0, 0, Math.PI * 2);
         ctx.stroke();
-        pbStat(ctx, mx + mw + 40, H * 0.34, W * 0.13, 'TWO DOORS', 'just closed', t, { landT: t - 500, tone: 'down', bigSize: 40 });
+        pbStat(ctx, mx + mw + 40, H * 0.34, W * 0.13, 'TWO DOORS', 'just closed', t, { landT: t - g.stageT + 500, tone: 'down', bigSize: 40 });
         ctx.restore();
         declareOnScreenHeadline('Two doors just closed.');
       }

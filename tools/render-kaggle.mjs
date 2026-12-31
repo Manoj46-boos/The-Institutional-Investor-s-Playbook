@@ -65,7 +65,7 @@ const TO = Number(arg('to', Infinity));   // chunked render: last frame index (e
 // R6 follow-up: recompile when ANY source is newer than the build — the old
 // exists-only check silently rendered a stale engine after local edits.
 const engineSrcs = [
-  'theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  'theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'stickman3d', 'narration', 'particles', 'charts', 'textfx',
   'collision', 'scene-context', 'scene-props', 'scenes-host', 'scenes-data', 'scenes-text', 'scenes-playbook', 'scenes-playbook-2', 'score',
   
   'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
@@ -230,7 +230,7 @@ async function fetchVoiceCache(SCRIPT) {
     for (let bi = 0; bi < SCRIPT[ci].beats.length; bi++) {
       const beat = SCRIPT[ci].beats[bi];
       const sents = splitSentences(beat.vo);
-      for (let si = 0; si < sents.length; si++) lines.push({ key: `${keyCiFor(chapter, ci)}-${bi}-${si}`, text: sents[si] }); // U7: stable VO namespace
+      for (let si = 0; si < sents.length; si++) lines.push({ key: `${keyCiFor(SCRIPT[ci], ci)}-${bi}-${si}`, text: sents[si] }); // U7: stable VO namespace
     }
   }
   const todo = lines.filter((l) => !fs.existsSync(path.join(VOICE_DIR, `${l.key}.mp3`)));
@@ -506,7 +506,9 @@ async function mixAudioFull(OUT, tl) {
   // first reading the WRONG chapter's VO durations (the old --cut path's
   // latent bug). Manifest and timeline now see the same script.
   const sd0 = require(path.join(BUILD, 'script-data.js'));
-  const useCut = CUT === 'first' || !process.env.FULL_FILM;
+  // December 2026 review (U-07): the DEFAULT render is the full film. The
+  // first-upload cut is opt-in (--cut first); it was the default before.
+  const useCut = CUT === 'first';
   if (useCut && typeof sd0.FIRST_UPLOAD_CUT !== 'undefined') sd0.SCRIPT = sd0.FIRST_UPLOAD_CUT;
   // UP-6a: fetch the sentence TTS cache BEFORE the render (network once;
   // cached thereafter; failures degrade to silent lines, never a block).
@@ -704,22 +706,34 @@ try { await require(path.join(BUILD, 'stickman3d.js')).preloadLoops3d(); } catch
     const repo = arg('hf-repo');
     const token = process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN;
     if (!token) { console.error('[hf] HF_TOKEN not set — skipping upload'); process.exit(0); }
-    const type = repo.includes('/datasets') ? 'datasets' : 'repos';
-    const api = `https://huggingface.co/${type === 'datasets' ? 'api/datasets' : 'api/repos'}`;
-    // create-if-missing (ignore 409 conflict = already exists)
+    // 'user/model' → a model repo; 'datasets/user/name' → a dataset repo.
+    // Routes per the Hub API reference: create (POST /api/repos/create or
+    // /api/datasets/create) and upload (POST /api/{models|datasets}/<id>/upload/main/<path>).
+    // The token is read from the environment ONLY — never written to code.
+    const isDataset = repo.startsWith('datasets/');
+    const repoId = isDataset ? repo.slice('datasets/'.length) : repo;
+    const api = 'https://huggingface.co/api';
+    const headers = { Authorization: `Bearer ${token}` };
     try {
-      const res = await fetch(`${api}/create`, {
+      const res = await fetch(isDataset ? `${api}/datasets/create` : `${api}/repos/create`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: repo.split('/')[1] || 'wealth-resilience', organization: repo.split('/')[0], private: false }),
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: isDataset ? 'dataset' : 'model', name: repoId.split('/')[1], organization: repoId.split('/')[0], private: false }),
       });
-      void res;
+      void res; // 409 = already exists; the upload below is the real gate
     } catch { /* exists or no permission — the upload below is the real gate */ }
-    const up = await fetch(`https://huggingface.co/${repo}/resolve/main/${path.basename(OUT)}?upload=true`, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'video/mp4' },
-      body: fs.readFileSync(OUT),
+    const fileName = path.basename(OUT);
+    const form = new FormData();
+    form.append('file', new Blob([fs.readFileSync(OUT)], { type: 'video/mp4' }), fileName);
+    const up = await fetch(`${api}/${isDataset ? 'datasets' : 'models'}/${repoId}/upload/main/${encodeURIComponent(fileName)}`, {
+      method: 'POST', headers, body: form,
     });
-    console.log(up.ok ? `[hf] uploaded to ${repo}` : `[hf] upload failed: ${up.status} ${await up.text()}`);
+    if (up.ok) {
+      const view = await fetch(`${api}/${isDataset ? 'datasets' : 'models'}/${repoId}`, { headers }).then((r) => r.json()).catch(() => null);
+      console.log(`[hf] uploaded to https://huggingface.co/${isDataset ? 'datasets/' : ''}${repoId}/blob/main/${fileName}${view && view.sha ? ' (revision ' + String(view.sha).slice(0, 7) + ')' : ''}`);
+    } else {
+      console.error(`[hf] upload failed: ${up.status} ${await up.text()}`);
+      process.exitCode = 1;
+    }
   }
 })();

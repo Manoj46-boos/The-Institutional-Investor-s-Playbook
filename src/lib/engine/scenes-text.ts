@@ -12,6 +12,7 @@ import { Stickman, POSES, blendPose, take } from './stickman';
 import { pivotTakeStart } from './pivots';
 import { HERO, AMP } from './perception';
 import { drawStickmanV2 } from './stickman-v2';
+import { drawAnalyst, loops3dReady } from './stickman3d';
 import { wrapText } from './charts';
 import { registerRect, registerText, declareHostContact } from './collision';
 
@@ -439,7 +440,7 @@ export function bigTextScene(g: SceneCtx): void {
     // VFX-ROUND-4 / U-NEXT-4: on the hook the rail also waits for the
     // statement — the vault owns the first two seconds alone.
     const stg = isHook ? Math.max(0, g.stageT - HOOK_STMT_AT) : g.stageT;
-    const LAYERS = ['JURISDICTION', 'CUSTODY', 'PROTECTION', 'LIQUIDITY'];
+    const LAYERS = ['THE GATE', 'THE YEARBOOK', 'THE CLAUSE', 'THE ENGINE ROOM'];
     // VFX-ROUND-3 / UP-F: the old map keyed on g.chapterIdx === 1..4 — the
     // FULL script's chapter order. The FIRST_UPLOAD_CUT re-orders chapters
     // (custody is cut-chapter 1, liquidity cut-chapter 2), so every
@@ -453,7 +454,7 @@ export function bigTextScene(g: SceneCtx): void {
     const sk = String((g.beat?.scene as { sceneKey?: string })?.sceneKey ?? '');
     const skm = /^c(\d)/.exec(sk);
     const fullCh = skm ? Number(skm[1]) : 0;
-    const lit = fullCh === 2 ? 0 : fullCh === 3 ? 1 : fullCh === 4 ? 2 : fullCh === 5 ? 3 : -1;
+    const lit = fullCh === 2 ? 0 : fullCh === 3 ? 1 : fullCh === 4 ? 2 : fullCh === 5 || fullCh === 6 ? 3 : -1;
     const chipW = 360, chipH = 56, gap = 40;
     const x0 = (W - (4 * chipW + 3 * gap)) / 2;
     // B6 FIX (market review — the four-layer rail rides into the watermark
@@ -512,6 +513,17 @@ export function bigTextScene(g: SceneCtx): void {
   // 0.35 alpha (a 4%-wide smear band at 1080p). The PANEL-12 white accent
   // flashes; the smear MOVES — together they read as mass hitting the
   // frame instead of a cut.
+  // FIGURE COLUMN (December 2026 review — "the stick man is on the text in
+  // most places"): the statement beat owns a PRESENTER COLUMN on the right
+  // (x ≥ 1300) and the reading column yields to it. Line 1 keeps the full
+  // wall — it sits ABOVE the Analyst's head — while line 2, the underline
+  // and every piece of furniture below the headline live inside the
+  // reading column [90, 1300]. The figure's gesture (talk/present loops,
+  // hand at −0.22…−0.35 of the figure height) never crosses x 1380.
+  const hp0 = isHook ? HOOK_STMT_AT + 350 : 600;
+  const hostOn = g.stageT >= hp0;
+  const READ_CX = hostOn ? 695 : W / 2;          // line-2 column centre
+  const READ_SAFE_W = hostOn ? 1210 : 1740;      // line-2 worst-case width
   const drawBlock = (dx: number, alphaMul: number): void => {
     // U4 (Part 3 — THE STRIKE on the slam's own clock): the words now carry
     // the wind-up dip (120ms before the land), the one-frame impact blow-out
@@ -541,14 +553,15 @@ export function bigTextScene(g: SceneCtx): void {
       // wall"): the statement block GROWS to own the room — line 1 fits the
       // column UPWARD from 148px (the old 118px base left whole quadrants
       // empty), line 2 at 72px — a 2× editorial ratio.
-      const size = i === 0 ? 148 : 72;
+      let size = i === 0 ? 148 : 72;
+      const isNotLine = i === 1 && ln.charCodeAt(0) === 0x2260;
       // PHASE-0 round 3 (bigText's residual 27% band measured at y 0-48 of
       // 180 — the zone ABOVE line 1's cap): line 1's baseline moves to
       // 0.30H (cap top ~0.21H); line 2 to 0.49H; underline 0.62H; host
       // 0.672H. Top gap ~0.21H < 20% bar. A statement beat starts high and
       // heavy — the top-heavy stack is also the correct editorial read.
       // U9: variant C staggers the two lines into opposing columns
-      const lineCx = btVariant === 'C' ? (i === 0 ? W * 0.32 : W * 0.68) : W / 2;
+      const lineCx = i === 1 ? READ_CX : btVariant === 'C' ? W * 0.32 : W / 2;
       ctx.translate(lineCx, H * 0.30 + i * 190);
       ctx.scale(scale, scale);
       if (i === 0) {
@@ -595,7 +608,24 @@ export function bigTextScene(g: SceneCtx): void {
         // the growth floor follows the same law: never grow past the bound
         if (sFit < s2) s2 = sFit;
       } else {
-        setFont(ctx, size, 600, FONT_DISPLAY);
+        // the punchline fits ITS column (the reading column when the
+        // Analyst stands beside it): 72px down to a 44px floor
+        let size2 = size;
+        setFont(ctx, size2, 600, FONT_DISPLAY);
+        const BLOCK_MAX2 = 0.90 + HERO.blockTravel, CAM_MAX2 = 0.94 + AMP.bigTextDolly + 0.04;
+        while (ctx.measureText(ln).width * BLOCK_MAX2 * CAM_MAX2 > READ_SAFE_W && size2 > 44) {
+          size2 -= 2;
+          setFont(ctx, size2, 600, FONT_DISPLAY);
+        }
+        if (isNotLine) {
+          const rest = ln.slice(1).replace(/^\s+/, '');
+          const wNot = ctx.measureText('\u2260').width;
+          setFont(ctx, Math.round(size2 * 2.0), 600, FONT_DISPLAY);
+          while ((ctx.measureText('\u2260').width + 24 + ctx.measureText(rest).width) * BLOCK_MAX2 * CAM_MAX2 > READ_SAFE_W && size2 > 44) {
+            size2 -= 2; setFont(ctx, Math.round(size2 * 2.0), 600, FONT_DISPLAY);
+          }
+        }
+        size = size2;
       }
       // AUDIT-ROUND-3 (Fix 4 — STATEMENT MATERIALITY): the bigText frames
       // scored VFX 3/10 on the external audit ("literally nothing
@@ -611,7 +641,6 @@ export function bigTextScene(g: SceneCtx): void {
       // undersized): a line-2 that OPENS with the negation glyph draws it
       // at 1.6× the line size on the same baseline — the operator reads as
       // the cap-height statement it is, not a footnote glyph.
-      const isNotLine = i === 1 && ln.charCodeAt(0) === 0x2260;
       const drawStroke = (offX: number): void => {
         if (isNotLine) {
           const rest = ln.slice(1).replace(/^\s+/, '');
@@ -875,7 +904,6 @@ export function bigTextScene(g: SceneCtx): void {
   // instead of missing it.
   // VFX-ROUND-4 / U-NEXT-4: on the hook the count host arrives WITH the
   // vault-released statement (0.6s after it lands), not during the crank.
-  const hp0 = isHook ? HOOK_STMT_AT + 350 : 600;
   const hp = g.stageT < hp0 ? 0 : 0.85 + 0.15 * clamp01((g.stageT - hp0) / 180);
   if (hp > 0) {
     const pose0 = Stickman.poseAt(g.stageT, { gesture: 'count2', speaking: false });
@@ -921,7 +949,15 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-    drawStickmanV2(ctx, 1440, H * 0.645, 1.45, g.stageT, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1170, y: 608, hand: 'palm' } }, 31);
+    // THE 3D ANALYST owns the presenter column (x 1540, body core
+    // 1497-1583, hand ≥ 1408 — 100px clear of the reading column). He
+    // receives the slam in the shock one-shot, then talks/presents.
+    const sk = String((g.beat?.scene as { sceneKey?: string } | undefined)?.sceneKey ?? 'bigText');
+    const drew3d = loops3dReady() > 0 && drawAnalyst(ctx as never, sk, 1540, H * 0.667, 1.45, g.stageT, {
+      rig: 1.45, alpha: hp, faceDir: 'left', speaking: !!g.speaking, shockAt: hp0 - 250, seed: 3, parallax: 0.6,
+      squash: squash > 0 ? squash : undefined,
+    });
+    if (!drew3d) drawStickmanV2(ctx, 1440, H * 0.645, 1.45, g.stageT, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1170, y: 608, hand: 'palm' } }, 31);
   }
 
   // ── U3 (market review C1.1 — the cold open's SECOND CONTENT ARRIVAL) ───────
@@ -1307,8 +1343,13 @@ export function quoteCardScene(g: SceneCtx): void {
   const ruleX = 340; // the vertical pull-quote bar
   const textX = 396; // the quote text's left edge
   const blockR = 1420; // the text zone's right edge (host keeps 80px clear)
-  const accent = soft ? PALETTE.inkFaint : PALETTE.gold;
-  const accentDeep = soft ? PALETTE.inkFaint : PALETTE.goldDeep;
+  // F-05 (December 2026 review — QUOTE CONTRAST): the pull-quote always
+  // sits on the cream sheet below, so its ink is always DARK on paper
+  // (#17241D on #F2ECDD ≈ 13:1). The ivory ink measured ~1.1:1 on the
+  // sheet — unreadable at the phone gate. Brass carries the accents.
+  void soft;
+  const accent = '#B88A3C';
+  const accentDeep = '#7A5A1E';
   // THE SHEET — the editorial column: a full-bleed, edge-to-edge paper
   // band laid across the room (no corners, no border, no shadow — a value
   // plane, not a card). It gives the quote its feed-scale ink mass: the
@@ -1423,7 +1464,7 @@ export function quoteCardScene(g: SceneCtx): void {
     }
   }
   setFont(ctx, qSize, 700, FONT_DISPLAY);
-  ctx.fillStyle = soft ? PALETTE.inkSoft : PALETTE.ink;
+  ctx.fillStyle = '#17241D';
   let lnY = qY0;
   lines.forEach((ln, i) => {
     const lp = clamp01((t - 350 - i * 420) / 650);
@@ -1946,14 +1987,18 @@ export function commentPromptScene(g: SceneCtx): void {
   ctx.save();
   ctx.globalAlpha = ap;
   ctx.textAlign = 'center';
+  // F-03 (December 2026 review — THE PRESENTER COLUMN): the question's wrap
+  // column stops at the Analyst's pointing column (his hand lands on the
+  // question's right end; his body never crosses the type).
+  const Q_W = 1340;
   let qSize = 84;
   setFont(ctx, qSize, 700);
-  let qLines = wrapText(ctx, q, 1560, qSize, 700).slice(0, 2);
-  while ((qLines.length > 1 && ctx.measureText(qLines[0]).width > 1560) || qLines.join(' ').length < q.length) {
+  let qLines = wrapText(ctx, q, Q_W, qSize, 700).slice(0, 2);
+  while ((qLines.length > 1 && ctx.measureText(qLines[0]).width > Q_W) || qLines.join(' ').length < q.length) {
     if (qSize <= 56) break;
     qSize -= 4;
     setFont(ctx, qSize, 700);
-    qLines = wrapText(ctx, q, 1560, qSize, 700).slice(0, 2);
+    qLines = wrapText(ctx, q, Q_W, qSize, 700).slice(0, 2);
   }
   ctx.fillStyle = PALETTE.ink;
   qLines.forEach((ln, i) => ctx.fillText(ln, W / 2, H * 0.32 + i * (qSize + 12)));
@@ -1973,7 +2018,11 @@ export function commentPromptScene(g: SceneCtx): void {
   // ellipsis”): the CTA beat's one job is a clear ask. The column widens to
   // 1240 (centered at 0.42W, clear of the presenter's 0.805W station) so
   // the full sentence fits two rows — no ellipsis class, ever.
-  const subW = Math.min(1240, W - 260);
+  // F-07 (December 2026 review — SUB ON THE HEADLINE): the sub rode a fixed
+  // 0.42H while a two-line headline reached 0.41H — the first sub row
+  // printed ON the second headline row. The sub now follows the headline's
+  // own last baseline (+46px) and its column stays clear of the presenter.
+  const subW = Math.min(1060, W - 260);
   let subLines = [sub];
   if (ctx.measureText(sub).width > subW) {
     const words = sub.split(/\s+/);
@@ -1988,8 +2037,9 @@ export function commentPromptScene(g: SceneCtx): void {
     if (subLines.length > 3) subLines = subLines.slice(0, 3);
   }
   ctx.textAlign = 'center';
+  const subY = H * 0.32 + qLines.length * (qSize + 12) + 46;
   subLines.forEach((ln, i) => {
-    ctx.fillText(ln, W * 0.42, H * 0.42 + i * 52);
+    ctx.fillText(ln, W / 2, subY + i * 52);
   });
   ctx.textAlign = 'left';
   ctx.restore();
@@ -2035,7 +2085,7 @@ export function commentPromptScene(g: SceneCtx): void {
     rowComments[row].push(c);
   });
   rowComments.forEach((rowC, row) => {
-    const y = H * (0.52 + row * 0.14); // fixed baselines — no wobble
+    const y = H * (0.60 + row * 0.11); // fixed baselines — no wobble (F-07: below the sub's last row)
     let bx = W / 2 - rowW[row] / 2;
     rowC.forEach((c, k) => {
       const i = row + k * 2;
@@ -2098,7 +2148,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // scale. The target retargets to the question block's NEAR half (the
   // right-hand band closest to the host): the fingertip lands on content
   // ~250px away, inside the frame's own reach law.
-  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.36, y: H * 0.22, w: W * 0.36, h: H * 0.22, hand: 'point' } }, 36);
+  drawStickmanV2(ctx, W * 0.90, H * 0.635, 1.1, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.52, y: H * 0.30, w: W * 0.34, h: H * 0.22, hand: 'point' } }, 36);
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
@@ -2552,7 +2602,7 @@ export function endScreenScene(g: SceneCtx): void {
     // carries anywhere else.
     setFont(ctx, 44, 700);
     ctx.fillStyle = PALETTE.goldDeep;
-    ctx.fillText('THE ARCHITECT', 40, 120);
+    ctx.fillText('THE ANALYST', 40, 120);
     // R9: label floor (30 -> 34)
     // F-21 (VFX review — the tagline measured too small/low-contrast at the
     // phone gate): the channel's own promise line joins the 40px/700 ink

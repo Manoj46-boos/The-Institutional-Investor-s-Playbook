@@ -88,7 +88,28 @@ node tools/frame-dump.mjs --sweep 12000 --out-dir evidence/   # the collision sw
 
 The harness gates: **not-black** (the room must read lifted racing-green, mean green leads blue), phone-feed legibility (320px twins), face-semantic floors, figure scale-law, prop ledger, and the collision sweep. First build on the new script: the visual register and phone gates pass; the collision sweep and the font-floor lint still carry first-pass debt in the new bespoke scenes (165 sweep flags / ~1.5k sub-26px assignments) — run the sweep, fix the flagged elements per scene, re-run until clean before the final upload render.
 
-## 6 · What's inside (for the curious)
+## 6 · Headless render on Kaggle → Hugging Face (free)
+
+The same engine renders without the browser. On a Kaggle notebook (CPU is enough; a GPU only speeds up the loop bank):
+
+```bash
+# 1. the 3D Analyst loop bank (once; ~40 min on CPU, minutes on a GPU). The rendered frames ship in public/loops3d/.
+blender -b --factory-startup --python blender/render_loops.py -- --out public/loops3d --res 640 800 --samples 24
+
+# 2. the full film (default), with the free neural voice-over, 1920×1080 @ 30 fps
+node tools/render-kaggle.mjs --with-voice --out film.mp4
+
+# 3. publish — the token comes from the environment ONLY (never from code)
+HF_TOKEN=… node tools/render-kaggle.mjs --with-voice --out film.mp4 --hf-repo datasets/<user>/<name>
+```
+
+`--hf-repo user/model` publishes to a model repo, `datasets/user/name` to a dataset, through the Hub's documented routes (`POST /api/{models|datasets}/<id>/upload/main/<path>`; the repo is created if missing). `--cut first` renders the short first-upload cut instead of the full film; `--from/--to` render a frame range; `--test 4` is a 4-second smoke render.
+
+**The subject is one rigged 3D character.** `blender/analyst_rig.py` builds the Analyst (skinned armature, 2-bone IK arms and legs, tie bones, face rig) and `blender/render_loops.py` bakes the loop bank (walk, present, talk, think, wave, shock, hold-card and three point bands, each with a strike and a hold) to transparent PNGs plus `public/loops3d/manifest.json`, which records the measured feet, head and fingertip of every frame. `src/lib/engine/stickman3d.ts` composites those frames as the film's subject layer at every figure position, lands the fingertip ON the scene's datum (contact is solved, not guessed) and keeps the 2D rig only as a fallback when the bank is absent.
+
+**Quality gate.** `node tools/qa-rubric.mjs --mode after --repo . --evidence evidence` renders the rubric's BEFORE/AFTER frames (one measurable check per reviewed flaw and upgrade: text overlaps, text off-frame, figure-on-text, hand contact, spoken numbers, repetition, 3D subject, shading, pipeline probes) and writes `rubric-after.md` with PASS/FAIL per check and per-role scores. `--mp4 film.mp4` adds the encoded-output probe (resolution, fps, full length, no black or frozen stretches).
+
+## 7 · What's inside (for the curious)
 
 ```
 src/app/page.tsx                ← the Studio UI (Next.js + shadcn/ui)
@@ -97,7 +118,9 @@ src/lib/engine/script-data.ts   ← the complete Episode 7 script, 119 beats
 src/lib/engine/director.ts      ← draws any frame at any time (the "camera")
 src/lib/engine/scenes-playbook*.ts ← the 20 bespoke scenes for this script
 src/lib/engine/scenes-host.ts   ← the host stage, charts and statement scenes
-src/lib/engine/stickman-v2.ts   ← the Analyst: skeleton, suit, spectacles, gestures, visemes
+src/lib/engine/stickman-v2.ts   ← the 2D fallback rig (skeleton, suit, spectacles, gestures, visemes)
+src/lib/engine/stickman3d.ts   ← the rigged 3D Analyst loop bank as the film's subject layer
+src/lib/engine/narration.ts    ← spoken-number tags + per-clause key phrases (retention pacing)
 src/lib/engine/theme.ts         ← the Club Level design system
 src/lib/engine/score.ts         ← the 88 BPM E♭-minor score as data
 src/lib/engine/audio.ts         ← the DSP composer + mixer with ducking

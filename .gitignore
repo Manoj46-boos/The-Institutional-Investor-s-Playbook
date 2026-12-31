@@ -114,3 +114,6 @@ voice-cache/
 # rendered preview clips + local deliverables (the creator keeps these out of git)
 download/
 public/thumb-v*.png
+
+# QA rubric harness build
+.qa-build/

@@ -16,6 +16,7 @@ import {
   scenePlate, paintBg, chapterFamily, toneRoom, roomFill, fitText,
 } from './theme';
 import { wrapText, statCard, sourceTag } from './charts';
+import { strikeScale } from './effects';
 import { registerRect, registerText, declareHostContact } from './collision';
 import { registerFigure } from './scale-law';
 import { Stickman, POSES, blendPose, walkIn, take } from './stickman';
@@ -42,9 +43,11 @@ export function pbKicker(ctx: CanvasRenderingContext2D, text: string, t: number)
   if (p <= 0) return;
   ctx.save();
   ctx.globalAlpha = p;
-  setFont(ctx, 34, 600, FONT_UI);
+  setFont(ctx, 30, 600, FONT_UI);
   const w = ctx.measureText(text.toUpperCase()).width;
-  const x = 64, y = 160, h = 56;
+  // F-10: the chip's right edge sits inside the camera-safe area (x 125…1795
+  // survives the 1.15 push), so no camera state crops it
+  const x = 1790 - (w + 56), y = 112, h = 48;
   ctx.fillStyle = rgba(PALETTE.chipBg, 0.9);
   roundRect(ctx, x, y, w + 56, h, 12);
   ctx.fill();
@@ -80,8 +83,20 @@ export interface PbHostOpts {
 /** The Analyst as the side host — the playbook's presenter staging for
  *  data scenes. Poses from the sentence-keyed gesture cycle, datum
  *  rotation across sentences, one contact verb per real target. */
-export function pbSideHost(g: SceneCtx, x: number, opts: PbHostOpts = {}): void {
+export function pbSideHost(g: SceneCtx, xIn: number, opts: PbHostOpts = {}): void {
   const { ctx, W, H, t } = g;
+  // F-02 (December 2026 review — THE SAFE-AREA LAW): the side host's feet
+  // column never leaves the camera-safe area (x ≤ 1780 survives the 1.12
+  // push with his body core intact); the walk-in still arrives from off-frame.
+  let x = Math.min(xIn, W * 0.90);
+  // CONTACT LAW (U-09): a host given a datum stands where his fingertip can
+  // reach it — one arm's length (the mid band, ≈ 0.65 figure heights) off
+  // the strip's near edge — instead of a stage position the arm cannot span
+  if (opts.pointAt) {
+    const right = opts.pointAt.x + (opts.pointAt.w ?? 0);
+    const reach = 0.65 * 260 * Math.min(opts.rig ?? RIG.PRESENTER_SIDE, 1.62);
+    x = Math.min(x, right + reach + 14);
+  }
   const groundY = opts.groundY ?? H * 0.665;
   const rig = Math.min(opts.rig ?? RIG.PRESENTER_SIDE, 1.62);
   const seed = opts.seed ?? 7;
@@ -114,7 +129,7 @@ export function pbSideHost(g: SceneCtx, x: number, opts: PbHostOpts = {}): void 
     shadow: 0.75,
     talk: talkAmt,
     nod: talkAmt,
-    walkPhase: walk.phase,
+    walkPhase: walk.walking ? walk.phase : undefined, // only a real walk carries the phase (the 3D routing reads it as "walking")
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
@@ -146,7 +161,17 @@ export function pbPanel(
   card(ctx, x, y, w, h, { r: 20, alpha: sq.alpha, settle: { t, landT } });
   // the header
   const hy = y + 64;
-  setFont(ctx, 40, 700, FONT_DISPLAY);
+  // F-01 (December 2026 review): the title shrink-fits the space the
+  // header actually has LEFT of its kicker — the yearbook's long title
+  // ran through "THE NUMBER THAT SELLS ALL OF THIS".
+  let kw = 0;
+  if (opts.kicker) {
+    setFont(ctx, 27, 600, FONT_UI);
+    kw = ctx.measureText(opts.kicker.toUpperCase()).width + 40;
+  }
+  let ts = 40;
+  setFont(ctx, ts, 700, FONT_DISPLAY);
+  while (ctx.measureText(title).width > w - 72 - kw && ts > 28) { ts -= 2; setFont(ctx, ts, 700, FONT_DISPLAY); }
   ctx.fillStyle = rgba(PALETTE.inkDeep, 0.96);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -249,7 +274,45 @@ export function clauseDocScene(g: SceneCtx): void {
   lightVignette(ctx, W, H, 0.85);
   const callback = s.mode === 'callback';
   const dx = W * 0.075, dy = H * 0.135, dw = W * 0.485, dh = H * 0.555;
-  const ap = clamp01((g.stageT - 150) / 700);
+  // U-02 (December 2026 review — THE COLD OPEN LEADS WITH NUMBERS): the
+  // film's first 2.4 s land the deal-wave numbers (50 → 192 deals, 74 teams)
+  // in the statement register before the paper arrives — the swipe decision
+  // meets a number, not a document. The script and the beat's length are
+  // untouched: the paper simply arrives 2.25 s later on this one beat.
+  const opening = !!s.opening && !callback;
+  if (opening) {
+    const nums: [number, string, string][] = [
+      [250, '50', 'private-equity deals in sports, 2018'],
+      [850, '192', 'the same count in 2025'],
+      [1450, '74', 'teams now carry private-equity money'],
+    ];
+    const out = 1 - clamp01((g.stageT - 2350) / 320);
+    nums.forEach(([at, big, label], i) => {
+      const a = clamp01((g.stageT - at) / 220) * out;
+      if (a <= 0) return;
+      const strike = strikeScale(g.stageT - at, 180);
+      const x = W * (0.30 + i * 0.20), y = H * 0.46;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(x, y);
+      ctx.scale(strike.scale, strike.scale);
+      setFont(ctx, 150, 700, FONT_DISPLAY);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = i === 2 ? PALETTE.goldDisplay : PALETTE.ink;
+      ctx.fillText(big, 0, 0);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = a;
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.inkSoft;
+      const rows = wrapText(ctx, label, W * 0.17, 30, 600);
+      rows.forEach((r, ri) => ctx.fillText(r, x, y + 46 + ri * 36));
+      ctx.restore();
+    });
+    declareOnScreenHeadline('Fifty deals became a hundred and ninety-two. Seventy-four teams.');
+  }
+  const ap = clamp01((g.stageT - (opening ? 2400 : 150)) / 700);
   if (ap > 0) {
     ctx.save();
     ctx.globalAlpha = ap;
@@ -262,13 +325,21 @@ export function clauseDocScene(g: SceneCtx): void {
     ctx.fillText('NATIONAL FOOTBALL LEAGUE — OWNERSHIP POLICY', dx + 44, dy + 54);
     setFont(ctx, 26, 600, FONT_UI);
     ctx.fillStyle = rgba('#17241D', 0.6);
-    ctx.fillText('Private equity provisions · Adopted August 2024', dx + 44, dy + 80 - 4);
+    // F-11 (December 2026 review): the header's two lines touched (baselines
+    // 22px apart under a 30px cap). The sub drops to its own line and the
+    // body starts below both.
+    ctx.fillText('Private equity provisions · Adopted August 2024', dx + 44, dy + 96);
     // the body lines
     const hl = String(s.highlight ?? '');
-    const bodyY = dy + 130;
+    const bodyY = dy + 156;
     const lineH = 92;
+    const innerW = dw - 80;
     CLAUSE_LINES.forEach((ln, i) => {
       const ly = bodyY + i * lineH;
+      // B-12 (December 2026 review): a clause wider than the paper's
+      // interior wraps to two lines inside it — nothing leaves the paper
+      setFont(ctx, 34, 600, FONT_UI);
+      const wrapped = ctx.measureText(ln.text).width > innerW ? wrapText(ctx, ln.text, innerW, 34, 600) : [ln.text];
       const active = !callback && hl !== '' && (ln.id === 'p1' && hl === 'ten' || ln.id === 'p3' && hl === 'vote' || ln.id === 'p4' && hl === 'approve');
       const la = clamp01((t - 200 - i * 240) / 480);
       if (la <= 0) return;
@@ -277,20 +348,23 @@ export function clauseDocScene(g: SceneCtx): void {
       if (active || callback) {
         // the brass highlight bar behind the active clause
         setFont(ctx, 34, 600, FONT_UI);
-        const lw = Math.min(ctx.measureText(ln.text).width + 36, dw - 80);
+        const widest = Math.max(...wrapped.map((w) => ctx.measureText(w).width));
+        const barH = 40 + wrapped.length * 40;
+        const lw = Math.min(widest + 36, innerW);
         ctx.fillStyle = rgba(PALETTE.gold, active ? 0.22 : 0.14);
-        roundRect(ctx, dx + 34, ly - 40, lw, 58, 10);
+        roundRect(ctx, dx + 34, ly - 40, lw, barH, 10);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.gold, active ? 0.85 : 0.4);
         ctx.lineWidth = 2;
-        roundRect(ctx, dx + 34, ly - 40, lw, 58, 10);
+        roundRect(ctx, dx + 34, ly - 40, lw, barH, 10);
         ctx.stroke();
       }
       setFont(ctx, 34, 600, FONT_UI);
       ctx.fillStyle = rgba('#17241D', active || callback ? 0.96 : 0.78);
-      ctx.fillText(ln.text, dx + 54, ly);
+      const top0 = ly - (wrapped.length - 1) * 20;
+      wrapped.forEach((wLine, wi) => ctx.fillText(wLine, dx + 54, top0 + wi * 40));
       ctx.restore();
-      registerText(`clause:${ln.id}`, dx + 34, ly - 40, dw - 68, 58);
+      registerText(`clause:${ln.id}`, dx + 34, ly - 40 - (wrapped.length - 1) * 20, innerW, 58 + (wrapped.length - 1) * 40);
       if (active) {
         // the magnifier ring — the camera pushes the eye to the clause
         const ring = clamp01((t - 400) / 500);
@@ -312,7 +386,7 @@ export function clauseDocScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = chipIn;
       const cxr = dx + dw - 10;
-      chip(ctx, callback ? 'RE-READ' : 'THE PRICE OF ADMISSION', cxr + 44, dy + 40, { size: 27, tone: 'gold', landT: t - 300 });
+      chip(ctx, callback ? 'RE-READ' : 'THE PRICE OF ADMISSION', cxr + 44, dy + 40, { size: 27, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
     ctx.restore();
@@ -323,19 +397,20 @@ export function clauseDocScene(g: SceneCtx): void {
     if (bIn > 0) {
       ctx.save();
       ctx.globalAlpha = bIn;
-      pbStat(ctx, dx + dw + 120, H * 0.32, W * 0.3, 'THE OTHER 90%', 'bought: economics, permissions, access — not agency', t, { landT: t - 300, tone: 'gold', bigSize: 64 });
-      pbStat(ctx, dx + dw + 120, H * 0.62, W * 0.3, 'NOW YOU KNOW', 'what the paragraph is worth', t, { landT: t - 500, tone: 'up', bigSize: 58 });
+      pbStat(ctx, dx + dw + 120, H * 0.32, W * 0.3, 'THE OTHER 90%', 'bought: economics, permissions, access — not agency', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 64 });
+      pbStat(ctx, dx + dw + 120, H * 0.62, W * 0.3, 'NOW YOU KNOW', 'what the paragraph is worth', t, { landT: t - g.stageT + 500, tone: 'up', bigSize: 58 });
       ctx.restore();
     }
     declareOnScreenHeadline('Ten percent. Six years. No vote.');
   }
-  // the Analyst, reading at the desk
-  pbSideHost(g, W * 0.845, {
+  // the Analyst, reading at the desk — BESIDE the paper (his fingertip
+  // lands on the clause column's near edge, his body never on the type)
+  pbSideHost(g, callback ? W * 0.845 : dx + dw + 150, {
     gesture: callback ? 'present' : 'present',
     faceDir: 'left',
     walk: true,
     expression: 'serious',
-    pointAt: callback ? undefined : { x: dx, y: dy + 120, w: dw, h: dh - 160 },
+    pointAt: callback ? undefined : { x: dx, y: dy + 150, w: dw, h: dh - 190 },
     seed: 11,
   });
   sourceTag(ctx, W, 'NFL ownership policy — private equity provisions, adopted August 2024 (E01)', H - 54, clamp01((t - 800) / 400));
@@ -350,7 +425,7 @@ export function dealWaveScene(g: SceneCtx): void {
   if (s.curves) {
     // the twin curves — billionaire wealth vs franchise values (2000-2025)
     const px2 = W * 0.05, py2 = H * 0.16, pw2 = W * 0.62, ph2 = H * 0.545;
-    const inner = pbPanel(ctx, px2, py2, pw2, ph2, 'Wealth grew. Teams grew faster.', t, { landT: g.stageT, kicker: '2000 \u2192 2025', tone: 'up' });
+    const inner = pbPanel(ctx, px2, py2, pw2, ph2, 'Wealth grew. Teams grew faster.', t, { landT: t - g.stageT, kicker: '2000 \u2192 2025', tone: 'up' });
     const cx0 = inner.hx + 90, cw0 = inner.iw - 140, cy0 = inner.hy + 30, ch0 = inner.ih - 110;
     const line = (pts: Array<[number, number]>, col: string, p: number, w: number): void => {
       ctx.strokeStyle = col;
@@ -412,14 +487,14 @@ export function dealWaveScene(g: SceneCtx): void {
       if (fa > 0) {
         ctx.save();
         ctx.globalAlpha = fa;
-        pbStat(ctx, px2 + pw2 + 90, H * 0.3, W * 0.24, '6 OF 8', 'largest team sales in history — since 2022', t, { landT: t - 300, tone: 'gold', bigSize: 56 });
+        pbStat(ctx, px2 + pw2 + 90, H * 0.3, W * 0.24, '6 OF 8', 'largest team sales in history — since 2022', t, { landT: t - g.stageT + 300, tone: 'gold', bigSize: 56 });
         ctx.restore();
         declareOnScreenHeadline('Six of the eight largest team sales have occurred since 2022.');
       }
     }
   } else {
   const px = W * 0.055, py = H * 0.18, pw = W * 0.56, ph = H * 0.52;
-  const inner = pbPanel(ctx, px, py, pw, ph, 'Private-equity deals in sports, per year', t, { landT: g.stageT, kicker: '2018 → 2025', tone: 'up' });
+  const inner = pbPanel(ctx, px, py, pw, ph, 'Private-equity deals in sports, per year', t, { landT: t - g.stageT, kicker: '2018 → 2025', tone: 'up' });
   // the wave — a hand-drawn rising bar field (50 → 192)
   const years = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
   const counts = [50, 62, 71, 88, 117, 143, 168, 192];
@@ -448,6 +523,18 @@ export function dealWaveScene(g: SceneCtx): void {
     }
     registerRect(`dealWave:${years[i]}`, x, by, w, bh);
   });
+  // F-18 (December 2026 review — THE VALUE AXIS CARRIES ITS UNIT): the bar
+  // field counted nothing a viewer could name; the axis is labelled.
+  setFont(ctx, 24, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = rgba(PALETTE.goldInk, 0.95);
+  ctx.fillText('DEALS PER YEAR', bx, by - 14);
+  ctx.strokeStyle = rgba(PALETTE.grid, 0.9);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(bx - 4, by + bh);
+  ctx.lineTo(bx + bw + 4, by + bh);
+  ctx.stroke();
   // year axis
   setFont(ctx, 26, 600, FONT_UI);
   ctx.fillStyle = rgba(PALETTE.inkSoft, 0.8);
@@ -461,7 +548,7 @@ export function dealWaveScene(g: SceneCtx): void {
   if (s.teams) {
     const tp = clamp01((t - 200) / 900);
     const tx = W * 0.66, ty = H * 0.22, tw = W * 0.28, th = H * 0.42;
-    const teamInner = pbPanel(ctx, tx, ty, tw, th, 'Teams with PE in the chain', t, { landT: t - 100, kicker: 'Latest tally', tone: 'up' });
+    const teamInner = pbPanel(ctx, tx, ty, tw, th, 'Teams with PE in the chain', t, { landT: t - g.stageT + 100, kicker: 'Latest tally', tone: 'up' });
     const cols = 6, rows = 13, cell = Math.min(teamInner.iw / cols, (teamInner.ih - 30) / rows);
     for (let i = 0; i < 74; i++) {
       const ci = i % cols, ri = Math.floor(i / cols);
@@ -483,7 +570,7 @@ export function dealWaveScene(g: SceneCtx): void {
     if (ind > 0) {
       ctx.save();
       ctx.globalAlpha = ind;
-      chip(ctx, 'It arrived as an industry', tx, ty + th + 26, { size: 30, tone: 'gold', landT: t - 300 });
+      chip(ctx, 'It arrived as an industry', tx, ty + th + 26, { size: 30, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
     declareOnScreenHeadline('Seventy-four North American teams carry private equity.');
@@ -493,8 +580,8 @@ export function dealWaveScene(g: SceneCtx): void {
     if (sp > 0) {
       ctx.save();
       ctx.globalAlpha = sp;
-      pbStat(ctx, W * 0.66, H * 0.36, W * 0.28, '4×', 'more deals in seven years', t, { landT: t - 400, tone: 'up' });
-      pbStat(ctx, W * 0.66, H * 0.64, W * 0.28, '74', 'teams with PE somewhere in the chain', t, { landT: t - 620, tone: 'gold' });
+      pbStat(ctx, W * 0.66, H * 0.36, W * 0.28, '4×', 'more deals in seven years', t, { landT: t - g.stageT + 400, tone: 'up' });
+      pbStat(ctx, W * 0.66, H * 0.64, W * 0.28, '74', 'teams with PE somewhere in the chain', t, { landT: t - g.stageT + 620, tone: 'gold' });
       ctx.restore();
     }
   }
@@ -517,11 +604,11 @@ export function rulebookTableScene(g: SceneCtx): void {
   pbBg(g, 'gold');
   pbKicker(ctx, 'Act I · The sellers\u2019 rulebook', t);
   const px = W * 0.065, py = H * 0.16, pw = W * 0.60, ph = H * 0.53;
-  pbPanel(ctx, px, py, pw, ph, 'What each league actually permits', t, { landT: g.stageT, kicker: 'The first hard payoff', tone: 'gold' });
+  pbPanel(ctx, px, py, pw, ph, 'What each league actually permits', t, { landT: t - g.stageT, kicker: 'The first hard payoff', tone: 'gold' });
   declareOnScreenHeadline('What you can buy is decided by the sellers\u2019 rulebook.');
   // the table
   const tx = px + 36, tw = pw - 72;
-  const rowH = (ph - 170) / RULEBOOK_ROWS.length;
+  const rowH = (ph - 190) / RULEBOOK_ROWS.length; // F-01: 36px of air between the last row and the Europe note
   const cols = [0.0, 0.30, 0.50, 0.63, 0.75];
   const buildP = clamp01((g.stageT - 500) / 1200);
   const activeRow = String(s.row ?? 'nfl');
@@ -570,9 +657,9 @@ export function rulebookTableScene(g: SceneCtx): void {
     ctx.globalAlpha = ea;
     setFont(ctx, 26, 600, FONT_UI);
     ctx.fillStyle = rgba(PALETTE.upVivid, 0.95);
-    ctx.fillText('Europe: Ligue 1 & Serie A permit majority — even total ownership.', tx, py + ph - 28);
+    ctx.fillText('Europe: Ligue 1 & Serie A permit majority — even total ownership.', tx, py + ph - 22);
     ctx.restore();
-    registerText('rulebook:europe', tx, py + ph - 56, tw, 40);
+    registerText('rulebook:europe', tx, py + ph - 50, tw, 40);
   }
   // the translation chips (per beat)
   const tr = clamp01((t - 700) / 500);
@@ -582,7 +669,8 @@ export function rulebookTableScene(g: SceneCtx): void {
     const label = activeRow === 'nfl' ? 'Seven firms, one door, no votes'
       : activeRow === 'nbanhl' ? 'Wider doors — five-team caps'
       : 'Total ownership, possible';
-    chip(ctx, label, W * 0.7, H * 0.24, { size: 30, tone: 'gold', landT: t - 400 });
+    // F-02: the chip's right edge stays inside the camera-safe area
+    chip(ctx, label, Math.min(W * 0.7, 1790 - ctx.measureText(label.toUpperCase()).width - 60), H * 0.24, { size: 30, tone: 'gold', landT: t - g.stageT + 400 });
     ctx.restore();
   }
   pbSideHost(g, W * 0.885, {
@@ -601,7 +689,7 @@ export function keysScene(g: SceneCtx): void {
   if (s.permissions || (!s.europe && !s.mco && !s.lafc)) {
     // the key cabinet + the $1.4B stat
     const px = W * 0.05, py = H * 0.16, pw = W * 0.52, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'What the cheque actually buys', t, { landT: g.stageT, kicker: 'KKR → Arctos · Feb 2026', tone: 'gold' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'What the cheque actually buys', t, { landT: t - g.stageT, kicker: 'KKR → Arctos · Feb 2026', tone: 'gold' });
     // five league fobs — the permission keys
     const fobs = ['NFL', 'NBA', 'MLB', 'NHL', 'EUROPE'];
     const fw = (inner.iw - 4 * 24) / 5;
@@ -613,16 +701,17 @@ export function keysScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = fa;
       ctx.translate(0, (1 - easeOutCubic(fa)) * 22);
-      // the fob
-      ctx.fillStyle = rgba(PALETTE.card, 0.9);
+      // the fob — an ivory key tag (the scene's bright mass at the feed:
+      // five cream tags read as the thing you are handed, the permission)
+      ctx.fillStyle = '#F2ECDD';
       roundRect(ctx, x, y, fw, 150, 14);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
       ctx.lineWidth = 2;
       roundRect(ctx, x, y, fw, 150, 14);
       ctx.stroke();
-      // the key: bow + shaft + teeth
-      ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.95);
+      // the key: bow + shaft + teeth (brass on paper)
+      ctx.strokeStyle = '#B88A3C';
       ctx.lineWidth = 4;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -637,7 +726,7 @@ export function keysScene(g: SceneCtx): void {
       ctx.lineTo(x + fw / 2 + 8, y + 108);
       ctx.stroke();
       setFont(ctx, 26, 700, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkDeep, 0.92);
+      ctx.fillStyle = '#17241D';
       ctx.textAlign = 'center';
       ctx.fillText(f, x + fw / 2, y + 136);
       ctx.restore();
@@ -660,10 +749,11 @@ export function keysScene(g: SceneCtx): void {
     if (sp > 0) {
       ctx.save();
       ctx.globalAlpha = sp;
+      // F-03: the card ends before the Analyst's corridor (x ≥ 1600)
       statCard(ctx, {
-        x: W * 0.62, y: H * 0.2, w: W * 0.3, h: H * 0.26,
+        x: W * 0.60, y: H * 0.2, w: W * 0.22, h: H * 0.26,
         big: '$1.4B', label: 'initial consideration — KKR acquires Arctos Partners',
-        tone: 'gold', p: sp, t, landT: t - 200,
+        tone: 'gold', p: sp, t, landT: t - g.stageT + 200,
       });
       ctx.restore();
     }
@@ -672,7 +762,7 @@ export function keysScene(g: SceneCtx): void {
   if (s.europe) {
     // the Europe mode: a third of top-division takeovers
     const px = W * 0.06, py = H * 0.18, pw = W * 0.55, ph = H * 0.52;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'The same logic runs abroad', t, { landT: g.stageT, kicker: 'Top-division takeovers', tone: 'up' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'The same logic runs abroad', t, { landT: t - g.stageT, kicker: 'Top-division takeovers', tone: 'up' });
     const donut = clamp01((g.stageT - 400) / 1100);
     const cx = inner.hx + inner.iw * 0.32, cy = inner.hy + inner.ih * 0.52, r = Math.min(inner.ih * 0.34, 170);
     ctx.save();
@@ -691,13 +781,13 @@ export function keysScene(g: SceneCtx): void {
     ctx.fillStyle = rgba(PALETTE.inkDeep, 0.96);
     ctx.textAlign = 'center';
     ctx.fillText(`${Math.round(donut * 33)}%`, cx, cy + 18);
-    pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 110, inner.iw * 0.4, '~1 in 3', 'top-division European club takeovers now involve American firms', t, { landT: t - 500, tone: 'up', bigSize: 64 });
-    pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 260, inner.iw * 0.4, 'CONTROL', 'where the rules allow it — a passenger seat where they don\u2019t', t, { landT: t - 800, tone: 'gold', bigSize: 44 });
+    pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 110, inner.iw * 0.4, '~1 in 3', 'top-division European club takeovers now involve American firms', t, { landT: t - g.stageT + 500, tone: 'up', bigSize: 64 });
+    pbStat(ctx, inner.hx + inner.iw * 0.58, inner.hy + 260, inner.iw * 0.4, 'CONTROL', 'where the rules allow it — a passenger seat where they don\u2019t', t, { landT: t - g.stageT + 800, tone: 'gold', bigSize: 44 });
   }
   if (s.mco) {
     // multi-club ownership network
     const px = W * 0.06, py = H * 0.16, pw = W * 0.56, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Multi-club ownership', t, { landT: g.stageT, kicker: s.trusts ? 'UEFA\u2019s line' : 'Europe permits it', tone: 'gold' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Multi-club ownership', t, { landT: t - g.stageT, kicker: s.trusts ? 'UEFA\u2019s line' : 'Europe permits it', tone: 'gold' });
     const nx = inner.hx + inner.iw * 0.30, ny = inner.hy + inner.ih * 0.55;
     const clubs = [
       { x: inner.hx + inner.iw * 0.72, y: inner.hy + 40, n: 'Club A' },
@@ -752,7 +842,7 @@ export function keysScene(g: SceneCtx): void {
       if (ta > 0) {
         ctx.save();
         ctx.globalAlpha = ta;
-        chip(ctx, 'The shares go into blind trusts — the paperwork learns to dance', px + 36, py + ph - 74, { size: 27, tone: 'gold', landT: t - 400 });
+        chip(ctx, 'The shares go into blind trusts — the paperwork learns to dance', px + 36, py + ph - 74, { size: 27, tone: 'gold', landT: t - g.stageT + 400 });
         ctx.restore();
       }
     }
@@ -760,7 +850,7 @@ export function keysScene(g: SceneCtx): void {
   if (s.lafc) {
     // LAFC → Grasshopper Club Zurich
     const px = W * 0.06, py = H * 0.18, pw = W * 0.62, ph = H * 0.52;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'An American club, owning a Swiss one', t, { landT: g.stageT, kicker: 'Try writing that under NFL rules', tone: 'gold' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'An American club, owning a Swiss one', t, { landT: t - g.stageT, kicker: 'Try writing that under NFL rules', tone: 'gold' });
     const ax = inner.hx + 90, ay = inner.hy + inner.ih * 0.45;
     const gx = inner.hx + inner.iw - 120, gy = inner.hy + inner.ih * 0.45;
     const buildP = clamp01((g.stageT - 400) / 1000);
@@ -809,7 +899,7 @@ export function keysScene(g: SceneCtx): void {
     if (ba > 0) {
       ctx.save();
       ctx.globalAlpha = ba;
-      chip(ctx, '96.5% owned outright', W * 0.4 - 120, py + ph - 74, { size: 32, tone: 'gold', landT: t - 300 });
+      chip(ctx, '96.5% owned outright', W * 0.4 - 120, py + ph - 74, { size: 32, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
     declareOnScreenHeadline('An American MLS club, owning a Swiss one, outright.');
@@ -825,11 +915,11 @@ export function yearbookScene(g: SceneCtx): void {
   pbBg(g, 'neutral');
   pbKicker(ctx, 'Act II · The yearbook', t);
   const px = W * 0.05, py = H * 0.15, pw = W * 0.6, ph = H * 0.55;
-  const inner = pbPanel(ctx, px, py, pw, ph, 'The Ross-Arctos Sports Franchise Index', t, { landT: g.stageT, kicker: 'The number that sells all of this', tone: 'gold' });
+  const inner = pbPanel(ctx, px, py, pw, ph, 'The Ross-Arctos Sports Franchise Index', t, { landT: t - g.stageT, kicker: 'The number that sells all of this', tone: 'gold' });
   if (!s.vol && !s.s2008 && !s.bloomberg) {
-    pbStat(ctx, inner.hx, inner.hy + 90, inner.iw * 0.5, '16%', 'annualized return, ten years ending Q1 2026', t, { landT: g.stageT + 200, tone: 'gold', bigSize: 128 });
-    pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 90, inner.iw * 0.46, '13.09%', 'a year since 1961', t, { landT: g.stageT + 500, tone: 'up', bigSize: 96 });
-    pbStat(ctx, inner.hx, inner.hy + 290, inner.iw * 0.5, '~12%', 'J.P. Morgan\u2019s independent estimate, since 2000', t, { landT: g.stageT + 800, tone: 'up', bigSize: 88 });
+    pbStat(ctx, inner.hx, inner.hy + 90, inner.iw * 0.5, '16%', 'annualized return, ten years ending Q1 2026', t, { landT: t - g.stageT + 200, tone: 'gold', bigSize: 128 });
+    pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 90, inner.iw * 0.46, '13.09%', 'a year since 1961', t, { landT: t - g.stageT + 500, tone: 'up', bigSize: 96 });
+    pbStat(ctx, inner.hx, inner.hy + 290, inner.iw * 0.5, '~12%', 'J.P. Morgan\u2019s independent estimate, since 2000', t, { landT: t - g.stageT + 800, tone: 'up', bigSize: 88 });
     declareOnScreenHeadline('The number that sells all of this is sixteen percent.');
   }
   if (s.vol) {
@@ -862,18 +952,18 @@ export function yearbookScene(g: SceneCtx): void {
     if (corr > 0) {
       ctx.save();
       ctx.globalAlpha = corr;
-      chip(ctx, 'Correlation to equities: near zero', bx + bw * 0.78, by + bh * 0.3, { size: 26, tone: 'gold', landT: t - 300 });
+      chip(ctx, 'Correlation to equities: near zero', bx + bw * 0.78, by + bh * 0.3, { size: 26, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
   }
   if (s.s2008) {
-    pbStat(ctx, inner.hx, inner.hy + 100, inner.iw * 0.46, '+7.3%', 'franchise values, 2008', t, { landT: g.stageT + 150, tone: 'up', bigSize: 96 });
-    pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 100, inner.iw * 0.46, '\u221238.5%', 'the S&P, the same year', t, { landT: g.stageT + 450, tone: 'down', bigSize: 96 });
+    pbStat(ctx, inner.hx, inner.hy + 100, inner.iw * 0.46, '+7.3%', 'franchise values, 2008', t, { landT: t - g.stageT + 150, tone: 'up', bigSize: 96 });
+    pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 100, inner.iw * 0.46, '\u221238.5%', 'the S&P, the same year', t, { landT: t - g.stageT + 450, tone: 'down', bigSize: 96 });
     const held = clamp01((t - 1200) / 500);
     if (held > 0) {
       ctx.save();
       ctx.globalAlpha = held;
-      chip(ctx, 'They held up again in 2022', inner.hx, inner.hy + inner.ih - 60, { size: 30, tone: 'up', landT: t - 400 });
+      chip(ctx, 'They held up again in 2022', inner.hx, inner.hy + inner.ih - 60, { size: 30, tone: 'up', landT: t - g.stageT + 400 });
       ctx.restore();
     }
   }
@@ -930,7 +1020,7 @@ export function methodologyScene(g: SceneCtx): void {
   if (s.supply || s.pool || s.doorfee || s.calendar) {
     // the supply/demand half of the act
     const px = W * 0.05, py = H * 0.16, pw = W * 0.55, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'Supply vs the buyer pool', t, { landT: g.stageT, kicker: '2000–2025', tone: 'up' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'Supply vs the buyer pool', t, { landT: t - g.stageT, kicker: '2000–2025', tone: 'up' });
     // four franchises dots vs the capital inflow curve
     const dotP = clamp01((g.stageT - 300) / 900);
     const dx0 = inner.hx + 10, dw0 = inner.iw * 0.5, dy0 = inner.hy + 50, dh0 = inner.ih - 120;
@@ -981,7 +1071,7 @@ export function methodologyScene(g: SceneCtx): void {
       if (dfa > 0) {
         ctx.save();
         ctx.globalAlpha = dfa;
-        chip(ctx, 'The door fee rising — not the building growing', px + 36, py + ph - 74, { size: 29, tone: 'down', landT: t - 300 });
+        chip(ctx, 'The door fee rising — not the building growing', px + 36, py + ph - 74, { size: 29, tone: 'down', landT: t - g.stageT + 300 });
         ctx.restore();
         declareOnScreenHeadline('The door fee rising, not the building growing.');
       }
@@ -990,7 +1080,7 @@ export function methodologyScene(g: SceneCtx): void {
       // the regime-event calendar
       const ca = clamp01((t - 800) / 600);
       const cx0 = W * 0.635, cy0 = H * 0.22, cw0 = W * 0.3, ch0 = H * 0.42;
-      const cInner = pbPanel(ctx, cx0, cy0, cw0, ch0, 'The regime calendar', t, { landT: t - 400, kicker: 'You do not control it', tone: 'down' });
+      const cInner = pbPanel(ctx, cx0, cy0, cw0, ch0, 'The regime calendar', t, { landT: t - g.stageT + 400, kicker: 'You do not control it', tone: 'down' });
       const events = [
         { y: 0.22, label: 'Media-rights renewals', tone: 'down' as const },
         { y: 0.46, label: 'CBA negotiations', tone: 'down' as const },
@@ -1077,7 +1167,7 @@ export function methodologyScene(g: SceneCtx): void {
       if (ca > 0) {
         ctx.save();
         ctx.globalAlpha = ca;
-        pbStat(ctx, dx + dw + 100, H * 0.34, W * 0.3, 'SURVIVORS', 'an index built from sales photographs the teams that sold', t, { landT: t - 400, tone: 'gold', bigSize: 58 });
+        pbStat(ctx, dx + dw + 100, H * 0.34, W * 0.3, 'SURVIVORS', 'an index built from sales photographs the teams that sold', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 58 });
         ctx.restore();
       }
     }
@@ -1086,7 +1176,7 @@ export function methodologyScene(g: SceneCtx): void {
       if (ca > 0) {
         ctx.save();
         ctx.globalAlpha = ca;
-        pbStat(ctx, dx + dw + 100, H * 0.32, W * 0.3, 'IN THE DOCUMENT', 'rarely in the pitch', t, { landT: t - 400, tone: 'down', bigSize: 52 });
+        pbStat(ctx, dx + dw + 100, H * 0.32, W * 0.3, 'IN THE DOCUMENT', 'rarely in the pitch', t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 52 });
         ctx.restore();
         declareOnScreenHeadline('That sentence is in the document. It is rarely in the pitch.');
       }
@@ -1105,7 +1195,7 @@ export function appraisalScene(g: SceneCtx): void {
   if (s.house) {
     // the once-a-decade appraisal step line vs the continuous market
     const px = W * 0.05, py = H * 0.16, pw = W * 0.6, ph = H * 0.545;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'A house appraised once a decade', t, { landT: g.stageT, kicker: 'Stability, manufactured', tone: 'gold' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'A house appraised once a decade', t, { landT: t - g.stageT, kicker: 'Stability, manufactured', tone: 'gold' });
     const cx0 = inner.hx + 20, cw0 = inner.iw - 40, cy0 = inner.hy + 30, ch0 = inner.ih - 90;
     const drawLine = (pts: Array<[number, number]>, col: string, p: number, w: number): void => {
       ctx.strokeStyle = col;
@@ -1150,14 +1240,14 @@ export function appraisalScene(g: SceneCtx): void {
     if (punch > 0) {
       ctx.save();
       ctx.globalAlpha = punch;
-      chip(ctx, 'The absence of quotations is not the absence of risk', px + 36, py + ph - 74, { size: 29, tone: 'gold', landT: t - 300 });
+      chip(ctx, 'The absence of quotations is not the absence of risk', px + 36, py + ph - 74, { size: 29, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
     }
     declareOnScreenHeadline('The stability is manufactured by the absence of quotations.');
   } else {
     // the claim + the arithmetic
     const px = W * 0.05, py = H * 0.15, pw = W * 0.6, ph = H * 0.50;
-    const inner = pbPanel(ctx, px, py, pw, ph, 'The claim, and its correction', t, { landT: g.stageT, kicker: 'L9 · Self-correction', tone: 'gold' });
+    const inner = pbPanel(ctx, px, py, pw, ph, 'The claim, and its correction', t, { landT: t - g.stageT, kicker: 'L9 · Self-correction', tone: 'gold' });
     // the claim chip
     const qa = clamp01((g.stageT - 200) / 500);
     if (qa > 0) {
@@ -1175,8 +1265,8 @@ export function appraisalScene(g: SceneCtx): void {
       if (aa > 0) {
         ctx.save();
         ctx.globalAlpha = aa;
-        pbStat(ctx, inner.hx, inner.hy + 240, inner.iw * 0.42, '8.47%', 'real arithmetic — computed from valuations that update only when a team actually sells', t, { landT: t - 500, tone: 'gold', bigSize: 76 });
-        pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 240, inner.iw * 0.44, 'NO PRICE', 'between sales the price does not move — because there is no price', t, { landT: t - 800, tone: 'down', bigSize: 62 });
+        pbStat(ctx, inner.hx, inner.hy + 240, inner.iw * 0.42, '8.47%', 'real arithmetic — computed from valuations that update only when a team actually sells', t, { landT: t - g.stageT + 500, tone: 'gold', bigSize: 76 });
+        pbStat(ctx, inner.hx + inner.iw * 0.52, inner.hy + 240, inner.iw * 0.44, 'NO PRICE', 'between sales the price does not move — because there is no price', t, { landT: t - g.stageT + 800, tone: 'down', bigSize: 62 });
         ctx.restore();
         declareOnScreenHeadline('Between sales, the price does not move because there is no price.');
       }
@@ -1185,7 +1275,7 @@ export function appraisalScene(g: SceneCtx): void {
       if (ca > 0) {
         ctx.save();
         ctx.globalAlpha = ca;
-        chip(ctx, 'It circulates in every sports-fund presentation', inner.hx, py + ph - 74, { size: 28, tone: 'gold', landT: t - 400 });
+        chip(ctx, 'It circulates in every sports-fund presentation', inner.hx, py + ph - 74, { size: 28, tone: 'gold', landT: t - g.stageT + 400 });
         ctx.restore();
       }
     }
@@ -1201,7 +1291,7 @@ export function controlSplitScene(g: SceneCtx): void {
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · Control, or a slice', t);
   const px = W * 0.05, py = H * 0.15, pw = W * 0.64, ph = H * 0.545;
-  pbPanel(ctx, px, py, pw, ph, 'Every sports investment is one of two animals', t, { landT: g.stageT, kicker: 'The rights bundle', tone: 'down' });
+  pbPanel(ctx, px, py, pw, ph, 'Every sports investment is one of two animals', t, { landT: t - g.stageT, kicker: 'The rights bundle', tone: 'down' });
   const colW = (pw - 108) / 2;
   const colY = py + 110;
   const colH = ph - 150;
@@ -1256,7 +1346,7 @@ export function controlSplitScene(g: SceneCtx): void {
     if (ja > 0) {
       ctx.save();
       ctx.globalAlpha = ja;
-      chip(ctx, 'Andlauer · Ottawa Senators, ~$1B — \u201che bought a job\u201d', px + 36, py + ph - 74, { size: 28, tone: 'gold', landT: t - 300 });
+      chip(ctx, 'Andlauer · Ottawa Senators, ~$1B — \u201che bought a job\u201d', px + 36, py + ph - 74, { size: 28, tone: 'gold', landT: t - g.stageT + 300 });
       ctx.restore();
       declareOnScreenHeadline('Control is a fitness test, a debt package, and an operating responsibility.');
     }
@@ -1279,7 +1369,7 @@ export function threeClausesScene(g: SceneCtx): void {
   pbKicker(ctx, 'Act III · The quiet work', t);
   const active = String(s.clause ?? 'drag');
   const px = W * 0.065, py = H * 0.16, pw = W * 0.60, ph = H * 0.53;
-  pbPanel(ctx, px, py, pw, ph, 'Three clauses do the quiet work', t, { landT: g.stageT, kicker: 'The stylized term sheet', tone: 'down' });
+  pbPanel(ctx, px, py, pw, ph, 'Three clauses do the quiet work', t, { landT: t - g.stageT, kicker: 'The stylized term sheet', tone: 'down' });
   CLAUSE_CARDS.forEach((c, i) => {
     const ca = clamp01((g.stageT - 400 - i * 280) / 520);
     if (ca <= 0) return;
@@ -1318,7 +1408,7 @@ export function threeClausesScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = ta;
     const act = CLAUSE_CARDS.find((c) => c.id === active)!;
-    pbStat(ctx, px + pw + 90, H * 0.34, W * 0.24, act.name.split('-')[0], act.plain, t, { landT: t - 400, tone: 'down', bigSize: 52 });
+    pbStat(ctx, px + pw + 90, H * 0.34, W * 0.24, act.name.split('-')[0], act.plain, t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 52 });
     ctx.restore();
   }
   pbSideHost(g, W * 0.88, { gesture: 'present', faceDir: 'left', walk: true, expression: 'serious', pointAt: { x: px, y: py + 100, w: pw, h: ph - 150 }, seed: 57 });
@@ -1331,7 +1421,10 @@ export function twoPricesScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   pbBg(g, 'down');
   pbKicker(ctx, 'Act III · Two prices', t);
-  const py = H * 0.2, ph = H * 0.52;
+  // F-08 (December 2026 review): the invert beat's headline stat sat in the
+  // caption zone. The rooms shorten on that beat so the stat owns a band of
+  // its own ABOVE the captions (bottom ≤ 790).
+  const py = H * 0.2, ph = H * (!!s.invert ? 0.40 : 0.52);
   const rooms = [
     { x: W * 0.06, w: W * 0.4, title: 'THE SLICE ROOM', big: '$12.5B', sub: 'implied enterprise value — a minority sale, struck by seven competing funds', tone: 'gold' as const },
     { x: W * 0.52, w: W * 0.4, title: 'THE WHOLE ROOM', big: '~$11B', sub: 'standalone franchise estimate — the whole, priced for control', tone: 'up' as const },
@@ -1385,7 +1478,9 @@ export function twoPricesScene(g: SceneCtx): void {
     setFont(ctx, 30, 700, FONT_UI);
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.textAlign = 'center';
-    ctx.fillText('DIFFERENT ROOMS', (rooms[0].x + rooms[0].w + rooms[1].x) / 2, gy - 24);
+    // F-06: the label drops BELOW the arrow — the rooms' own stat labels
+    // own the band above it
+    ctx.fillText('DIFFERENT ROOMS', (rooms[0].x + rooms[0].w + rooms[1].x) / 2, gy + 112);
     ctx.restore();
   }
   if (s.invert) {
@@ -1393,11 +1488,11 @@ export function twoPricesScene(g: SceneCtx): void {
     if (ia > 0) {
       ctx.save();
       ctx.globalAlpha = ia;
-      pbStat(ctx, W * 0.06, H * 0.82, W * 0.5, 'THE DISCOUNT INVERTS', 'when seven approved funds compete for ten percent of a scarce asset', t, { landT: t - 400, tone: 'gold', bigSize: 44 });
+      pbStat(ctx, W * 0.06, H * 0.615, W * 0.5, 'THE DISCOUNT INVERTS', 'when seven approved funds compete for ten percent of a scarce asset', t, { landT: t - g.stageT + 400, tone: 'gold', bigSize: 44 });
       ctx.restore();
       declareOnScreenHeadline('The slice and the whole are priced in different rooms.');
     }
   }
-  pbSideHost(g, W * 0.955, { gesture: 'present', faceDir: 'left', walk: true, seed: 61 });
+  pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, seed: 61 });
   sourceTag(ctx, W, 'Miami Dolphins minority sale reports · franchise estimates (E21)', H - 54, clamp01((t - 800) / 400));
 }

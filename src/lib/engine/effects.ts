@@ -14,8 +14,21 @@ import { AMP, K3D } from './perception';
 // camera — instant depth, deterministically. Written by director.cameraV2
 // once per frame BEFORE the scene drawer runs; a pure function of (gt,
 // groupDur) so scrub-determinism is preserved exactly.
+/** the hand-contact reading of the frame's subject (published by the rig
+ *  renderers; the QA rubric measures it on the rendered frame) */
+export interface CamContact {
+  /** the finger tip, scene px */
+  x: number; y: number;
+  /** the datum it was solved onto (NaN when the figure is not touching) */
+  tx: number; ty: number;
+  /** tip → datum distance, scene px (NaN when no datum) */
+  dist: number;
+  hand: string;
+  loop: string;
+}
 export const camState = {
   dx: 0, dy: 0, scale: 1,
+  contact: null as CamContact | null,
   /** PHASE 3 (audit §8 — THE CHARACTER EXIT): the fourth exit grammar.
    *  director.cameraV2 publishes the exit progress (0..1) when the group's
    *  rotation lands on exitStyle 3; scenes-host walks the host OFF the

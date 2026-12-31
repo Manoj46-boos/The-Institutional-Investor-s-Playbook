@@ -12,7 +12,7 @@ import { drawStickmanV2, talkAt } from './stickman-v2';
 // UP-3: the 3D walk-in hybrid — the Blender-rendered walk loop owns the
 // ENTRANCE (where the film's own grammar already stands the contact down),
 // and the 2D rig takes over at the plant for the contact grammar.
-import { drawStickmanV3, drawLoop3dGroundShadow, loop3dBand, loops3dReady } from './stickman3d';
+import { loops3dReady } from './stickman3d';
 import { HERO, RIG, AMP } from './perception';
 import { SceneCtx, declareOnScreenHeadline, REACTIONS } from './scene-context';
 import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivots';
@@ -927,19 +927,11 @@ export function hostSceneV2(g: SceneCtx): void {
   // without breaking the hand-on-data law. On the plant the 2D rig resumes
   // and the pointAt solve takes over, unchanged. If the loop assets are
   // missing (or a frame fails to load) the 2D draw below runs untouched.
-  const V3_WALK_SCENES = new Set(['c2-lead', 'c3-number', 'c5-percent']);
-  if (walkPhase !== undefined && V3_WALK_SCENES.has(String(g.s.sceneKey ?? '')) && loops3dReady() > 0) {
-    const hAlpha3 = 0.85 + 0.15 * clamp01(g.sceneT / 180);
-    drawLoop3dGroundShadow(ctx as never, hx, hostGround, hostRig, hAlpha3, 1);
-    if (drawStickmanV3(ctx as never, hx, hostGround, t, {
-      pose3d: 'walk', rig: hostRig, alpha: hAlpha3, seed: 5,
-    })) {
-      const band3 = loop3dBand('walk', hx, hostGround, hostRig);
-      registerRect(`stickman3d@${Math.round(hx)},${Math.round(hostGround)}`, band3.x, band3.y, band3.w, band3.h, 'host', { walkGrace: true });
-      registerFigure(g.s.sceneKey, `${g.s.sceneKey}-host`, 'participant', hostRig, H, true);
-      return; // the 3D walk owns this frame's subject layer
-    }
-  }
+  // ── THE 3D ANALYST IS THE HOST ──────────────────────────────────────────
+  // (December 2026 review — THE SIGNATURE 3D CHARACTER.) The previous
+  // film's scene-key whitelist is gone: drawStickmanV2 itself routes to the
+  // rigged Analyst whenever the loop bank is loaded, so the editorial host
+  // walks, points at the headline band and speaks as the one 3D character.
   drawStickmanV2(
     // PANEL ACCEPTANCE (audit FIX 1): ground H*0.585 → HOST_GROUND (0.62) —
     // at the 0.585 ground the 2.4× host's head topped out at 56px headroom
@@ -1239,71 +1231,49 @@ export function hostSceneV2(g: SceneCtx): void {
     // registered twice): theme.card() already registers the plate; the manual
     // duplicate retires. The panel compacts 188 -> 156 (bottom 746) so it
     // clears the caption pill's 40px clearance band at the worst state.
-    const fh = 156;
+    // F-04 (December 2026 review — THE BADGE): the 2×2 grid gave each label
+    // 223px of interior; “EUROPEAN CONTROL” needs 363px at the label floor,
+    // so the pill clipped the word and the brace rode the second row. The
+    // doors stack as FOUR FULL-WIDTH ROWS (580px — every label fits at
+    // 28px with air to spare) under a brace header on its own line.
+    const fh = 198;
     card(ctx, fx0, fy0, fw, fh, { r: 24 });
-    // WR — THE RESILIENCE STACK: this film's own editorial figure — the
-    // four controllable layers as a braced stack of slabs, the motif every
-    // chapter returns to (replaces the K film's MARKETS/MAIN STREET fork)
-    // S3/R4 fix: the labels were 22px sub-floor type — unreadable at the
-    // feed. The stack re-lays as a 2×2 grid at 34px (the label floor),
-    // fully inside the same panel.
-    // IIP — THE FOUR OTHER DOORS: this film's own editorial figure — the
-    // four doors the opening paragraph leaves open (Europe, minority,
-    // funds, the emerging verticals). The old film's jurisdiction stack
-    // retires with the navy register.
     const names = ['EUROPEAN CONTROL', 'MINORITY SLICE', 'SPORTS FUNDS', 'WOMEN’S + LAND'];
     const tones = [PALETTE.upVivid, PALETTE.goldDisplay, PALETTE.upVivid, PALETTE.goldDisplay];
     const stackX = fx0 + 44;
     const stackW = fw - 88;
-    const slabW = (stackW - 14) / 2;
-    const slabH = 38; // panel compacted to 164 — rows at +20/+66, brace at +118
+    // the brace — the episode line, on its own header row
+    setFont(ctx, 28, 700);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText('THE FIVE DOORS · EPISODE 7', stackX, fy0 + 30);
+    const slabH = 32;
     names.forEach((nm, i) => {
-      const col = i % 2, row = Math.floor(i / 2);
-      const sy = fy0 + 24 + row * (slabH + 10);
-      const sx = stackX + col * (slabW + 14);
-      // the slab — glass with the layer's tone edge
+      const sy = fy0 + 52 + i * (slabH + 4);
+      // the slab — glass with the door's tone edge
       ctx.fillStyle = rgba('#0E2B21', 0.9);
-      roundRect(ctx, sx, sy, slabW, slabH, 8);
+      roundRect(ctx, stackX, sy, stackW, slabH, 8);
       ctx.fill();
       ctx.strokeStyle = rgba(tones[i], 0.75);
       ctx.lineWidth = 2;
-      roundRect(ctx, sx, sy, slabW, slabH, 8);
+      roundRect(ctx, stackX, sy, stackW, slabH, 8);
       ctx.stroke();
       // the tone tick
       ctx.fillStyle = tones[i];
-      roundRect(ctx, sx + 8, sy + 9, 12, slabH - 18, 3);
+      roundRect(ctx, stackX + 10, sy + 8, 12, slabH - 16, 3);
       ctx.fill();
-      setFont(ctx, LABEL_FLOOR, 700);
+      setFont(ctx, 28, 600);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.ink;
-      // SWEEP (narrower panel): the slab label shrink-fits its slab (floor 26)
-      let ls2 = LABEL_FLOOR;
-      setFont(ctx, ls2, 600);
-      while (ctx.measureText(nm).width > slabW - 60 && ls2 > 26) {
+      let ls2 = 28;
+      while (ctx.measureText(nm).width > stackW - 56 && ls2 > 24) {
         ls2 -= 1;
         setFont(ctx, ls2, 600);
       }
-      ctx.fillText(nm, sx + 30, sy + slabH / 2 + 1);
+      ctx.fillText(nm, stackX + 36, sy + slabH / 2 + 1);
     });
-    // the brace — governance holds the stack together (S3/R4: 26px → floor)
-    // F-07 FIX (VFX review — the brace at 34px/700 measured 665px wide but
-    // the panel's interior run is only 587px (fw−80): the line started 38px
-    // LEFT of the panel's own left edge and rode the bottom border — VLM
-    // read it as a stray label that 'leaked out of the box' on nine host
-    // beats). The brace now shrink-fits inside fw−80 (floor 28) and the
-    // baseline drops to the panel's own floor band (fh−30): every glyph
-    // sits inside the plate, clear of the slab grid above it.
-    setFont(ctx, LABEL_FLOOR, 700);
-    let braceS = LABEL_FLOOR;
-    const braceTxt = 'THE FIVE DOORS · EPISODE 7';
-    while (ctx.measureText(braceTxt).width > fw - 80 && braceS > 28) {
-      braceS -= 1;
-      setFont(ctx, braceS, 700);
-    }
-    ctx.textAlign = 'right';
-    ctx.fillStyle = PALETTE.goldDisplay;
-    ctx.fillText(braceTxt, fx0 + fw - 40, fy0 + fh - 30);
     ctx.restore();
   }
   // D9: on chartstand beats the presented exhibit lives in the SAME

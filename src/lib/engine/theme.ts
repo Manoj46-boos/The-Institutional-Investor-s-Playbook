@@ -877,9 +877,12 @@ export function scenePlate(
       0: [PALETTE.gold, 0.26],
       1: [mixHex(PALETTE.up, PALETTE.bgTop, 0.60), 0.20],
       2: ['#7FA98F', 0.22],
-      3: [mixHex(PALETTE.down, PALETTE.bgTop, 0.55), 0.24],
+      // F-19 (December 2026 review — EVERY ROOM STAYS GREEN): the sienna
+      // chapters mix their accent INTO the green wall (65%) instead of
+      // laying sienna over it — copper stays an accent, never a room.
+      3: [mixHex(PALETTE.down, PALETTE.bgTop, 0.65), 0.24],
       4: [PALETTE.upVivid, 0.16],
-      5: [PALETTE.down, 0.22],
+      5: [mixHex(PALETTE.down, PALETTE.bgTop, 0.65), 0.22],
       6: [PALETTE.gold, 0.30],
     };
     // F-07 (December 2026 review — ROOM HUE DRIFT WITHIN A CHAPTER):
@@ -1640,9 +1643,13 @@ export function paintBg(
     ctx.fillRect(-96, -96, W + 192, H + 192);
   }
   const pulse = 0.5 + 0.5 * Math.sin(t / 6000);
+  // F-19 (December 2026 review — EVERY ROOM STAYS GREEN): the risk chapters'
+  // wall wash mixed sienna straight into the green wall and read as a
+  // brown room. Sienna stays the chapters' ACCENT (data, rules, ledger
+  // marks); the wall wash becomes a moss-green with a sienna undertone.
   let wash =
     chapterTone === 'up' ? PALETTE.up
-    : chapterTone === 'down' ? PALETTE.down
+    : chapterTone === 'down' ? mixHex(PALETTE.down, '#2F7A55', 0.72)
     : chapterTone === 'gold' ? PALETTE.gold
     : PALETTE.up;
   // IIP: per-chapter hue drift inside the green register — brass clause
@@ -1653,9 +1660,9 @@ export function paintBg(
       0: [PALETTE.gold, 0.55],
       1: [PALETTE.up, 0.30],
       2: ['#7FA98F', 0.40],
-      3: [mixHex(PALETTE.down, PALETTE.goldWash, 0.55), 0.34],
+      3: [mixHex(PALETTE.down, '#2F7A55', 0.6), 0.34],
       4: [PALETTE.upVivid, 0.35],
-      5: [PALETTE.down, 0.30],
+      5: [mixHex(PALETTE.down, '#2F7A55', 0.6), 0.30],
       6: [PALETTE.gold, 0.60],
     };
     const t2 = tint[washChapter];

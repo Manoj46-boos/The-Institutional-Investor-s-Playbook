@@ -2169,7 +2169,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // ~250px away, inside the frame's own reach law.
   // round-1 review: the datum is the headline's OWN box (its right end, at the
   // first line's height) — the fingertip lands on the text, not beside it
-  drawStickmanV2(ctx, W * 0.925, H * 0.635, 1.1, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.40, y: H * 0.26, w: W * 0.455, h: H * 0.14, hand: 'point' } }, 36);
+  drawStickmanV2(ctx, W * 0.925, H * 0.635, 1.0, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true, pointAt: { x: W * 0.40, y: H * 0.26, w: W * 0.455, h: H * 0.14, hand: 'point' } }, 36);
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────

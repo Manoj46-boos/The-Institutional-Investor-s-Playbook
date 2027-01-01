@@ -4365,8 +4365,11 @@ export function statCardsScene(g: SceneCtx): void {
     }
     setFont(ctx, 62, 700);
     ctx.textAlign = 'left';
+    // round-3 review: on the ivory column pills the tone numeral needs a
+    // DARK ink (goldDisplay on ivory measured 1.41:1, jade 2.29:1)
+    const PILL_INK: Record<string, string> = { up: '#1E6F49', down: '#9A3B1E', gold: '#7A4E10' };
     ctx.fillStyle =
-      valuePlane === 'room' ? PALETTE.ink : ct.main;
+      valuePlane === 'room' ? PALETTE.ink : (preRs ? (PILL_INK[c.tone || 'up'] ?? PALETTE.ink) : ct.main);
     // U4 + VFX-ROUND-4 / F-23: the demoted numerals count ONLY once the
     // pill itself is fully opaque (the count window opens at cp2's end) {EMD}
     // a half-transparent pill mid-count read as a rendering artifact on

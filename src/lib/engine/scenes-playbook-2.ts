@@ -190,7 +190,8 @@ export function exitLockScene(g: SceneCtx): void {
     // the pressure-valve comparison: VC secondaries 71% vs sports 0%
     // ROUND-2 REVIEW (presenter inside the right card): the card ends at
     // x≈1613 design, clear of the side host's body core (x ≥ 1660)
-    const px2 = W * 0.52, py2 = H * 0.16, pw2 = W * 0.34, ph2 = H * 0.545;
+    // round-3 review: the right card ends 60+ px short of the presenter's column
+    const px2 = W * 0.52, py2 = H * 0.16, pw2 = W * 0.30, ph2 = H * 0.545;
     const inner2 = pbPanel(ctx, px2, py2, pw2, ph2, 'The pressure valve', t, { landT: t - g.stageT + 300, kicker: 'Exit dollars, 2024', tone: 'gold' });
     const bars = [
       { label: 'Venture capital — secondaries', v: 71, tone: 'up' as const },

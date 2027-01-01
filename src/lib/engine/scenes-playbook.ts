@@ -1470,7 +1470,7 @@ export function threeClausesScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = ta;
     const act = CLAUSE_CARDS.find((c) => c.id === active)!;
-    pbStat(ctx, px + pw + 90, H * 0.205, W * 0.21, act.name.split('-')[0], act.plain, t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 52 });
+    pbStat(ctx, px + pw + 80, H * 0.205, W * 0.18, act.name.split('-')[0], act.plain, t, { landT: t - g.stageT + 400, tone: 'down', bigSize: 52 });
     ctx.restore();
   }
   pbSideHost(g, W * 0.925, { gesture: 'present', faceDir: 'left', walk: true, expression: 'serious', pointAt: { x: px, y: py + 100, w: pw, h: ph - 150 }, seed: 57 });
@@ -1490,8 +1490,8 @@ export function twoPricesScene(g: SceneCtx): void {
   // edge (design y≈728); 0.36H leaves the whole stat block above it.
   const py = H * 0.2, ph = H * (!!s.invert ? 0.34 : 0.52);
   const rooms = [
-    { x: W * 0.075, w: W * 0.38, title: 'THE SLICE ROOM', big: '$12.5B', sub: 'implied enterprise value — a minority sale, struck by seven competing funds', tone: 'gold' as const },
-    { x: W * 0.485, w: W * 0.38, title: 'THE WHOLE ROOM', big: '~$11B', sub: 'standalone franchise estimate — the whole, priced for control', tone: 'up' as const },
+    { x: W * 0.095, w: W * 0.35, title: 'THE SLICE ROOM', big: '$12.5B', sub: 'implied enterprise value — a minority sale, struck by seven competing funds', tone: 'gold' as const },
+    { x: W * 0.485, w: W * 0.35, title: 'THE WHOLE ROOM', big: '~$11B', sub: 'standalone franchise estimate — the whole, priced for control', tone: 'up' as const },
   ];
   rooms.forEach((r, i) => {
     const ra = clamp01((g.stageT - 300 - i * 380) / 620);

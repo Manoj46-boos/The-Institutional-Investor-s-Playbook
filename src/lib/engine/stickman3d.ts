@@ -314,22 +314,31 @@ export function drawStickmanV3(
   // the new one for 180 ms. Designed continuations (strike → hold of the
   // same band, the walk, the shock) cut as animated.
   const fadeKey = `${Math.round(xIn)}|${Math.round(groundY)}|${mirror ? 1 : 0}`;
-  const prev = LAST_LOOP.get(fadeKey);
   let under: { img: Img; fIdx: number; loop: string } | null = null;
   let underA = 0;
-  const cont = (a: string, b: string): boolean =>
-    (/_strike$/.test(a) && /_hold$/.test(b) && a.replace(/_strike$/, '') === b.replace(/_hold$/, ''))
-    || b === 'walk' || a === 'walk' || a === 'shock' || b === 'shock';
-  if (prev && prev.loop !== loop && !cont(prev.loop, loop) && prev.t !== undefined && t >= prev.t) {
-    const k = Math.min(1, (t - prev.t) / 180);
+  // only a walk START and the shock hit cut (both are designed hits);
+  // every other loop change — stance flips, walk arrival, strike → hold —
+  // crossfades for 200 ms from the outgoing loop's LAST DRAWN frame
+  const cont = (a: string, b: string): boolean => b === 'walk' || b === 'shock';
+  let st = LAST_LOOP.get(fadeKey);
+  if (!st || st.loop !== loop || (st.fromT !== undefined && t < st.fromT)) {
+    st = st && !cont(st.loop, loop)
+      ? { loop, fIdx, from: st.loop, fromF: st.fIdx, fromT: t }
+      : { loop, fIdx };
+    LAST_LOOP.set(fadeKey, st);
+  } else {
+    st.fIdx = fIdx;
+  }
+  if (st.from !== undefined && st.fromT !== undefined) {
+    const k = Math.min(1, (t - st.fromT) / 200);
     if (k < 1) {
-      const ps = specOf(prev.loop);
-      const pf = ps ? Math.floor(((t / 1000) * fps + seedOff)) % ps.frames : 0;
-      const pImg = ps ? cache.get(assetPath(prev.loop, pf)) : undefined;
-      if (pImg) { under = { img: pImg, fIdx: pf, loop: prev.loop }; underA = 1 - k; }
+      const ps = specOf(st.from);
+      // a cycling loop keeps moving under the new pose; a one-shot holds its last frame
+      const pf = ps ? (((ps as { cycle?: boolean }).cycle) ? Math.floor(((t / 1000) * fps + seedOff)) % ps.frames : (st.fromF ?? 0)) : 0;
+      const pImg = ps ? cache.get(assetPath(st.from, pf)) : undefined;
+      if (pImg) { under = { img: pImg, fIdx: pf, loop: st.from ?? loop }; underA = 1 - k; }
     }
   }
-  if (!prev || prev.loop !== loop) LAST_LOOP.set(fadeKey, { loop, t });
 
   // the film's scale law: the figure is 260 × rig px tall
   const targetH = 260 * opts.rig;
@@ -399,7 +408,7 @@ export interface CanvasDrawCtx {
  *  draws painted the frame (reset by the director; read by the QA rubric) */
 export const subjectLedger = { v3: 0, v2: 0 };
 let v3Drawn: { loop: string; fIdx: number; x: number; y: number; s: number; hand: { side: 'L' | 'R'; x: number; y: number } | null } | null = null;
-const LAST_LOOP = new Map<string, { loop: string; t?: number }>();
+const LAST_LOOP = new Map<string, { loop: string; fIdx: number; from?: string; fromF?: number; fromT?: number }>();
 /** the director's sentence clock for the Analyst route (set per frame) */
 export const analystClock = { sentenceId: '', sentenceT: 0 };
 const STANCE = { sent: '', flip: 0 };
